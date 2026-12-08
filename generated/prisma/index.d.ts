@@ -427,6 +427,17 @@ export const ShopLocationType: {
 export type ShopLocationType = (typeof ShopLocationType)[keyof typeof ShopLocationType]
 
 
+export const ShippingScope: {
+  NONE: 'NONE',
+  MICHIGAN: 'MICHIGAN',
+  US: 'US',
+  US_CANADA: 'US_CANADA',
+  INTERNATIONAL: 'INTERNATIONAL'
+};
+
+export type ShippingScope = (typeof ShippingScope)[keyof typeof ShippingScope]
+
+
 export const MemberRole: {
   ADMIN: 'ADMIN',
   MODERATOR: 'MODERATOR',
@@ -659,6 +670,10 @@ export const ProductScrapeMethod: typeof $Enums.ProductScrapeMethod
 export type ShopLocationType = $Enums.ShopLocationType
 
 export const ShopLocationType: typeof $Enums.ShopLocationType
+
+export type ShippingScope = $Enums.ShippingScope
+
+export const ShippingScope: typeof $Enums.ShippingScope
 
 export type MemberRole = $Enums.MemberRole
 
@@ -27563,8 +27578,18 @@ export namespace Prisma {
 
   export type AggregateShop = {
     _count: ShopCountAggregateOutputType | null
+    _avg: ShopAvgAggregateOutputType | null
+    _sum: ShopSumAggregateOutputType | null
     _min: ShopMinAggregateOutputType | null
     _max: ShopMaxAggregateOutputType | null
+  }
+
+  export type ShopAvgAggregateOutputType = {
+    serviceRadiusMiles: number | null
+  }
+
+  export type ShopSumAggregateOutputType = {
+    serviceRadiusMiles: number | null
   }
 
   export type ShopMinAggregateOutputType = {
@@ -27589,6 +27614,9 @@ export namespace Prisma {
     collabOffers: string | null
     collabNeeds: string | null
     locationType: $Enums.ShopLocationType | null
+    sellsOnline: boolean | null
+    shipsTo: $Enums.ShippingScope | null
+    serviceRadiusMiles: number | null
     seoTitle: string | null
     seoDescription: string | null
     seoImage: string | null
@@ -27622,6 +27650,9 @@ export namespace Prisma {
     collabOffers: string | null
     collabNeeds: string | null
     locationType: $Enums.ShopLocationType | null
+    sellsOnline: boolean | null
+    shipsTo: $Enums.ShippingScope | null
+    serviceRadiusMiles: number | null
     seoTitle: string | null
     seoDescription: string | null
     seoImage: string | null
@@ -27660,6 +27691,9 @@ export namespace Prisma {
     collabNeeds: number
     collabNeedTags: number
     locationType: number
+    sellsOnline: number
+    shipsTo: number
+    serviceRadiusMiles: number
     seoTitle: number
     seoDescription: number
     seoImage: number
@@ -27672,6 +27706,14 @@ export namespace Prisma {
     _all: number
   }
 
+
+  export type ShopAvgAggregateInputType = {
+    serviceRadiusMiles?: true
+  }
+
+  export type ShopSumAggregateInputType = {
+    serviceRadiusMiles?: true
+  }
 
   export type ShopMinAggregateInputType = {
     id?: true
@@ -27695,6 +27737,9 @@ export namespace Prisma {
     collabOffers?: true
     collabNeeds?: true
     locationType?: true
+    sellsOnline?: true
+    shipsTo?: true
+    serviceRadiusMiles?: true
     seoTitle?: true
     seoDescription?: true
     seoImage?: true
@@ -27728,6 +27773,9 @@ export namespace Prisma {
     collabOffers?: true
     collabNeeds?: true
     locationType?: true
+    sellsOnline?: true
+    shipsTo?: true
+    serviceRadiusMiles?: true
     seoTitle?: true
     seoDescription?: true
     seoImage?: true
@@ -27766,6 +27814,9 @@ export namespace Prisma {
     collabNeeds?: true
     collabNeedTags?: true
     locationType?: true
+    sellsOnline?: true
+    shipsTo?: true
+    serviceRadiusMiles?: true
     seoTitle?: true
     seoDescription?: true
     seoImage?: true
@@ -27816,6 +27867,18 @@ export namespace Prisma {
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
      * 
+     * Select which fields to average
+    **/
+    _avg?: ShopAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: ShopSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
      * Select which fields to find the minimum value
     **/
     _min?: ShopMinAggregateInputType
@@ -27846,6 +27909,8 @@ export namespace Prisma {
     take?: number
     skip?: number
     _count?: ShopCountAggregateInputType | true
+    _avg?: ShopAvgAggregateInputType
+    _sum?: ShopSumAggregateInputType
     _min?: ShopMinAggregateInputType
     _max?: ShopMaxAggregateInputType
   }
@@ -27877,6 +27942,9 @@ export namespace Prisma {
     collabNeeds: string | null
     collabNeedTags: string[]
     locationType: $Enums.ShopLocationType
+    sellsOnline: boolean
+    shipsTo: $Enums.ShippingScope
+    serviceRadiusMiles: number | null
     seoTitle: string | null
     seoDescription: string | null
     seoImage: string | null
@@ -27887,6 +27955,8 @@ export namespace Prisma {
     allowInsecureOrigin: boolean
     lastSyncedAt: Date | null
     _count: ShopCountAggregateOutputType | null
+    _avg: ShopAvgAggregateOutputType | null
+    _sum: ShopSumAggregateOutputType | null
     _min: ShopMinAggregateOutputType | null
     _max: ShopMaxAggregateOutputType | null
   }
@@ -27932,6 +28002,9 @@ export namespace Prisma {
     collabNeeds?: boolean
     collabNeedTags?: boolean
     locationType?: boolean
+    sellsOnline?: boolean
+    shipsTo?: boolean
+    serviceRadiusMiles?: boolean
     seoTitle?: boolean
     seoDescription?: boolean
     seoImage?: boolean
@@ -27983,6 +28056,9 @@ export namespace Prisma {
     collabNeeds?: boolean
     collabNeedTags?: boolean
     locationType?: boolean
+    sellsOnline?: boolean
+    shipsTo?: boolean
+    serviceRadiusMiles?: boolean
     seoTitle?: boolean
     seoDescription?: boolean
     seoImage?: boolean
@@ -28023,6 +28099,9 @@ export namespace Prisma {
     collabNeeds?: boolean
     collabNeedTags?: boolean
     locationType?: boolean
+    sellsOnline?: boolean
+    shipsTo?: boolean
+    serviceRadiusMiles?: boolean
     seoTitle?: boolean
     seoDescription?: boolean
     seoImage?: boolean
@@ -28063,6 +28142,9 @@ export namespace Prisma {
     collabNeeds?: boolean
     collabNeedTags?: boolean
     locationType?: boolean
+    sellsOnline?: boolean
+    shipsTo?: boolean
+    serviceRadiusMiles?: boolean
     seoTitle?: boolean
     seoDescription?: boolean
     seoImage?: boolean
@@ -28074,7 +28156,7 @@ export namespace Prisma {
     lastSyncedAt?: boolean
   }
 
-  export type ShopOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "ownerName" | "bio" | "description" | "ownerPhoto" | "logoPhoto" | "coverPhoto" | "phone" | "email" | "website" | "ownerId" | "createdAt" | "updatedAt" | "attributeTags" | "name" | "isPublic" | "slug" | "previousSlugs" | "socialLinks" | "sector" | "sectorId" | "collabOffers" | "collabOfferTags" | "collabNeeds" | "collabNeedTags" | "locationType" | "seoTitle" | "seoDescription" | "seoImage" | "seoNoIndex" | "syncPlatform" | "syncEnabled" | "syncUrl" | "allowInsecureOrigin" | "lastSyncedAt", ExtArgs["result"]["shop"]>
+  export type ShopOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "ownerName" | "bio" | "description" | "ownerPhoto" | "logoPhoto" | "coverPhoto" | "phone" | "email" | "website" | "ownerId" | "createdAt" | "updatedAt" | "attributeTags" | "name" | "isPublic" | "slug" | "previousSlugs" | "socialLinks" | "sector" | "sectorId" | "collabOffers" | "collabOfferTags" | "collabNeeds" | "collabNeedTags" | "locationType" | "sellsOnline" | "shipsTo" | "serviceRadiusMiles" | "seoTitle" | "seoDescription" | "seoImage" | "seoNoIndex" | "syncPlatform" | "syncEnabled" | "syncUrl" | "allowInsecureOrigin" | "lastSyncedAt", ExtArgs["result"]["shop"]>
   export type ShopInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     shopSector?: boolean | Shop$shopSectorArgs<ExtArgs>
     events?: boolean | Shop$eventsArgs<ExtArgs>
@@ -28168,6 +28250,19 @@ export namespace Prisma {
        * private and pins the general area; AREA only ever stores a locality.
        */
       locationType: $Enums.ShopLocationType
+      /**
+       * Sells through its own site or a marketplace.
+       */
+      sellsOnline: boolean
+      /**
+       * Farthest it ships physical goods. NONE = doesn't ship.
+       */
+      shipsTo: $Enums.ShippingScope
+      /**
+       * Travels to customers (or serves them) within this many miles of its
+       * location. Drawn on the map around the jittered pin, never the address.
+       */
+      serviceRadiusMiles: number | null
       /**
        * Admin-only search/share overrides. Blank = derived from the profile.
        */
@@ -28654,6 +28749,9 @@ export namespace Prisma {
     readonly collabNeeds: FieldRef<"Shop", 'String'>
     readonly collabNeedTags: FieldRef<"Shop", 'String[]'>
     readonly locationType: FieldRef<"Shop", 'ShopLocationType'>
+    readonly sellsOnline: FieldRef<"Shop", 'Boolean'>
+    readonly shipsTo: FieldRef<"Shop", 'ShippingScope'>
+    readonly serviceRadiusMiles: FieldRef<"Shop", 'Int'>
     readonly seoTitle: FieldRef<"Shop", 'String'>
     readonly seoDescription: FieldRef<"Shop", 'String'>
     readonly seoImage: FieldRef<"Shop", 'String'>
@@ -80413,6 +80511,9 @@ export namespace Prisma {
     collabNeeds: 'collabNeeds',
     collabNeedTags: 'collabNeedTags',
     locationType: 'locationType',
+    sellsOnline: 'sellsOnline',
+    shipsTo: 'shipsTo',
+    serviceRadiusMiles: 'serviceRadiusMiles',
     seoTitle: 'seoTitle',
     seoDescription: 'seoDescription',
     seoImage: 'seoImage',
@@ -81396,6 +81497,20 @@ export namespace Prisma {
    * Reference to a field of type 'ShopLocationType[]'
    */
   export type ListEnumShopLocationTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ShopLocationType[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'ShippingScope'
+   */
+  export type EnumShippingScopeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ShippingScope'>
+    
+
+
+  /**
+   * Reference to a field of type 'ShippingScope[]'
+   */
+  export type ListEnumShippingScopeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ShippingScope[]'>
     
 
 
@@ -83050,6 +83165,9 @@ export namespace Prisma {
     collabNeeds?: StringNullableFilter<"Shop"> | string | null
     collabNeedTags?: StringNullableListFilter<"Shop">
     locationType?: EnumShopLocationTypeFilter<"Shop"> | $Enums.ShopLocationType
+    sellsOnline?: BoolFilter<"Shop"> | boolean
+    shipsTo?: EnumShippingScopeFilter<"Shop"> | $Enums.ShippingScope
+    serviceRadiusMiles?: IntNullableFilter<"Shop"> | number | null
     seoTitle?: StringNullableFilter<"Shop"> | string | null
     seoDescription?: StringNullableFilter<"Shop"> | string | null
     seoImage?: StringNullableFilter<"Shop"> | string | null
@@ -83100,6 +83218,9 @@ export namespace Prisma {
     collabNeeds?: SortOrderInput | SortOrder
     collabNeedTags?: SortOrder
     locationType?: SortOrder
+    sellsOnline?: SortOrder
+    shipsTo?: SortOrder
+    serviceRadiusMiles?: SortOrderInput | SortOrder
     seoTitle?: SortOrderInput | SortOrder
     seoDescription?: SortOrderInput | SortOrder
     seoImage?: SortOrderInput | SortOrder
@@ -83153,6 +83274,9 @@ export namespace Prisma {
     collabNeeds?: StringNullableFilter<"Shop"> | string | null
     collabNeedTags?: StringNullableListFilter<"Shop">
     locationType?: EnumShopLocationTypeFilter<"Shop"> | $Enums.ShopLocationType
+    sellsOnline?: BoolFilter<"Shop"> | boolean
+    shipsTo?: EnumShippingScopeFilter<"Shop"> | $Enums.ShippingScope
+    serviceRadiusMiles?: IntNullableFilter<"Shop"> | number | null
     seoTitle?: StringNullableFilter<"Shop"> | string | null
     seoDescription?: StringNullableFilter<"Shop"> | string | null
     seoImage?: StringNullableFilter<"Shop"> | string | null
@@ -83203,6 +83327,9 @@ export namespace Prisma {
     collabNeeds?: SortOrderInput | SortOrder
     collabNeedTags?: SortOrder
     locationType?: SortOrder
+    sellsOnline?: SortOrder
+    shipsTo?: SortOrder
+    serviceRadiusMiles?: SortOrderInput | SortOrder
     seoTitle?: SortOrderInput | SortOrder
     seoDescription?: SortOrderInput | SortOrder
     seoImage?: SortOrderInput | SortOrder
@@ -83213,8 +83340,10 @@ export namespace Prisma {
     allowInsecureOrigin?: SortOrder
     lastSyncedAt?: SortOrderInput | SortOrder
     _count?: ShopCountOrderByAggregateInput
+    _avg?: ShopAvgOrderByAggregateInput
     _max?: ShopMaxOrderByAggregateInput
     _min?: ShopMinOrderByAggregateInput
+    _sum?: ShopSumOrderByAggregateInput
   }
 
   export type ShopScalarWhereWithAggregatesInput = {
@@ -83247,6 +83376,9 @@ export namespace Prisma {
     collabNeeds?: StringNullableWithAggregatesFilter<"Shop"> | string | null
     collabNeedTags?: StringNullableListFilter<"Shop">
     locationType?: EnumShopLocationTypeWithAggregatesFilter<"Shop"> | $Enums.ShopLocationType
+    sellsOnline?: BoolWithAggregatesFilter<"Shop"> | boolean
+    shipsTo?: EnumShippingScopeWithAggregatesFilter<"Shop"> | $Enums.ShippingScope
+    serviceRadiusMiles?: IntNullableWithAggregatesFilter<"Shop"> | number | null
     seoTitle?: StringNullableWithAggregatesFilter<"Shop"> | string | null
     seoDescription?: StringNullableWithAggregatesFilter<"Shop"> | string | null
     seoImage?: StringNullableWithAggregatesFilter<"Shop"> | string | null
@@ -88589,6 +88721,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -88639,6 +88774,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -88685,6 +88823,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -88735,6 +88876,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -88783,6 +88927,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -88819,6 +88966,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -88857,6 +89007,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -94436,6 +94589,13 @@ export namespace Prisma {
     not?: NestedEnumShopLocationTypeFilter<$PrismaModel> | $Enums.ShopLocationType
   }
 
+  export type EnumShippingScopeFilter<$PrismaModel = never> = {
+    equals?: $Enums.ShippingScope | EnumShippingScopeFieldRefInput<$PrismaModel>
+    in?: $Enums.ShippingScope[] | ListEnumShippingScopeFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ShippingScope[] | ListEnumShippingScopeFieldRefInput<$PrismaModel>
+    not?: NestedEnumShippingScopeFilter<$PrismaModel> | $Enums.ShippingScope
+  }
+
   export type EnumProductScrapeMethodNullableFilter<$PrismaModel = never> = {
     equals?: $Enums.ProductScrapeMethod | EnumProductScrapeMethodFieldRefInput<$PrismaModel> | null
     in?: $Enums.ProductScrapeMethod[] | ListEnumProductScrapeMethodFieldRefInput<$PrismaModel> | null
@@ -94530,6 +94690,9 @@ export namespace Prisma {
     collabNeeds?: SortOrder
     collabNeedTags?: SortOrder
     locationType?: SortOrder
+    sellsOnline?: SortOrder
+    shipsTo?: SortOrder
+    serviceRadiusMiles?: SortOrder
     seoTitle?: SortOrder
     seoDescription?: SortOrder
     seoImage?: SortOrder
@@ -94539,6 +94702,10 @@ export namespace Prisma {
     syncUrl?: SortOrder
     allowInsecureOrigin?: SortOrder
     lastSyncedAt?: SortOrder
+  }
+
+  export type ShopAvgOrderByAggregateInput = {
+    serviceRadiusMiles?: SortOrder
   }
 
   export type ShopMaxOrderByAggregateInput = {
@@ -94563,6 +94730,9 @@ export namespace Prisma {
     collabOffers?: SortOrder
     collabNeeds?: SortOrder
     locationType?: SortOrder
+    sellsOnline?: SortOrder
+    shipsTo?: SortOrder
+    serviceRadiusMiles?: SortOrder
     seoTitle?: SortOrder
     seoDescription?: SortOrder
     seoImage?: SortOrder
@@ -94596,6 +94766,9 @@ export namespace Prisma {
     collabOffers?: SortOrder
     collabNeeds?: SortOrder
     locationType?: SortOrder
+    sellsOnline?: SortOrder
+    shipsTo?: SortOrder
+    serviceRadiusMiles?: SortOrder
     seoTitle?: SortOrder
     seoDescription?: SortOrder
     seoImage?: SortOrder
@@ -94607,6 +94780,10 @@ export namespace Prisma {
     lastSyncedAt?: SortOrder
   }
 
+  export type ShopSumOrderByAggregateInput = {
+    serviceRadiusMiles?: SortOrder
+  }
+
   export type EnumShopLocationTypeWithAggregatesFilter<$PrismaModel = never> = {
     equals?: $Enums.ShopLocationType | EnumShopLocationTypeFieldRefInput<$PrismaModel>
     in?: $Enums.ShopLocationType[] | ListEnumShopLocationTypeFieldRefInput<$PrismaModel>
@@ -94615,6 +94792,16 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumShopLocationTypeFilter<$PrismaModel>
     _max?: NestedEnumShopLocationTypeFilter<$PrismaModel>
+  }
+
+  export type EnumShippingScopeWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ShippingScope | EnumShippingScopeFieldRefInput<$PrismaModel>
+    in?: $Enums.ShippingScope[] | ListEnumShippingScopeFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ShippingScope[] | ListEnumShippingScopeFieldRefInput<$PrismaModel>
+    not?: NestedEnumShippingScopeWithAggregatesFilter<$PrismaModel> | $Enums.ShippingScope
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumShippingScopeFilter<$PrismaModel>
+    _max?: NestedEnumShippingScopeFilter<$PrismaModel>
   }
 
   export type EnumProductScrapeMethodNullableWithAggregatesFilter<$PrismaModel = never> = {
@@ -98643,6 +98830,10 @@ export namespace Prisma {
 
   export type EnumShopLocationTypeFieldUpdateOperationsInput = {
     set?: $Enums.ShopLocationType
+  }
+
+  export type EnumShippingScopeFieldUpdateOperationsInput = {
+    set?: $Enums.ShippingScope
   }
 
   export type NullableEnumProductScrapeMethodFieldUpdateOperationsInput = {
@@ -102816,6 +103007,13 @@ export namespace Prisma {
     not?: NestedEnumShopLocationTypeFilter<$PrismaModel> | $Enums.ShopLocationType
   }
 
+  export type NestedEnumShippingScopeFilter<$PrismaModel = never> = {
+    equals?: $Enums.ShippingScope | EnumShippingScopeFieldRefInput<$PrismaModel>
+    in?: $Enums.ShippingScope[] | ListEnumShippingScopeFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ShippingScope[] | ListEnumShippingScopeFieldRefInput<$PrismaModel>
+    not?: NestedEnumShippingScopeFilter<$PrismaModel> | $Enums.ShippingScope
+  }
+
   export type NestedEnumProductScrapeMethodNullableFilter<$PrismaModel = never> = {
     equals?: $Enums.ProductScrapeMethod | EnumProductScrapeMethodFieldRefInput<$PrismaModel> | null
     in?: $Enums.ProductScrapeMethod[] | ListEnumProductScrapeMethodFieldRefInput<$PrismaModel> | null
@@ -102831,6 +103029,16 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumShopLocationTypeFilter<$PrismaModel>
     _max?: NestedEnumShopLocationTypeFilter<$PrismaModel>
+  }
+
+  export type NestedEnumShippingScopeWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ShippingScope | EnumShippingScopeFieldRefInput<$PrismaModel>
+    in?: $Enums.ShippingScope[] | ListEnumShippingScopeFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ShippingScope[] | ListEnumShippingScopeFieldRefInput<$PrismaModel>
+    not?: NestedEnumShippingScopeWithAggregatesFilter<$PrismaModel> | $Enums.ShippingScope
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumShippingScopeFilter<$PrismaModel>
+    _max?: NestedEnumShippingScopeFilter<$PrismaModel>
   }
 
   export type NestedEnumProductScrapeMethodNullableWithAggregatesFilter<$PrismaModel = never> = {
@@ -103202,6 +103410,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -103251,6 +103462,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -103414,6 +103628,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -103463,6 +103680,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -103911,6 +104131,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -103960,6 +104183,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -104021,6 +104247,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -104070,6 +104299,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -105749,6 +105981,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -105798,6 +106033,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -105936,6 +106174,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -105985,6 +106226,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -106030,6 +106274,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -106079,6 +106326,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -106172,6 +106422,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -106221,6 +106474,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -106489,6 +106745,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -106538,6 +106797,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -106650,6 +106912,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -106699,6 +106964,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -106789,6 +107057,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -106838,6 +107109,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -106982,6 +107256,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -107031,6 +107308,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -107124,6 +107404,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -107172,6 +107455,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -107249,6 +107535,9 @@ export namespace Prisma {
     collabNeeds?: StringNullableFilter<"Shop"> | string | null
     collabNeedTags?: StringNullableListFilter<"Shop">
     locationType?: EnumShopLocationTypeFilter<"Shop"> | $Enums.ShopLocationType
+    sellsOnline?: BoolFilter<"Shop"> | boolean
+    shipsTo?: EnumShippingScopeFilter<"Shop"> | $Enums.ShippingScope
+    serviceRadiusMiles?: IntNullableFilter<"Shop"> | number | null
     seoTitle?: StringNullableFilter<"Shop"> | string | null
     seoDescription?: StringNullableFilter<"Shop"> | string | null
     seoImage?: StringNullableFilter<"Shop"> | string | null
@@ -108289,6 +108578,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -108338,6 +108630,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -108399,6 +108694,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -108448,6 +108746,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -108493,6 +108794,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -108542,6 +108846,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -108603,6 +108910,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -108652,6 +108962,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -108697,6 +109010,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -108746,6 +109062,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -108807,6 +109126,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -108856,6 +109178,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -116388,6 +116713,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -116437,6 +116765,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -116569,6 +116900,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -116618,6 +116952,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -117401,6 +117738,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -117449,6 +117789,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -118951,6 +119294,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -118987,6 +119333,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -119035,6 +119384,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -119082,6 +119434,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -121335,6 +121690,9 @@ export namespace Prisma {
     collabNeeds?: string | null
     collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
     locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
     seoTitle?: string | null
     seoDescription?: string | null
     seoImage?: string | null
@@ -121819,6 +122177,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -121867,6 +122228,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null
@@ -121914,6 +122278,9 @@ export namespace Prisma {
     collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
     collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
     locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
     seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
     seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
     seoImage?: NullableStringFieldUpdateOperationsInput | string | null

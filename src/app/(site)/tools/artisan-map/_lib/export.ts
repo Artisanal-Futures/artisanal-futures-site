@@ -1,6 +1,7 @@
 import Papa from "papaparse";
 
 import type { MapShop } from "./types";
+import type { ShippingScopeValue } from "~/lib/constants/shipping-scope";
 import type { DisplaySector } from "~/lib/constants/shop-sectors";
 import { findSector } from "~/lib/constants/shop-sectors";
 import { shopPath } from "~/lib/seo/paths";
@@ -76,6 +77,13 @@ export type MapExportRow = {
   collabNeedTags: string[];
   productCount: number;
   serviceCount: number;
+  sellsOnline: boolean;
+  /** Farthest it ships; "NONE" when it doesn't. */
+  shipsTo: ShippingScopeValue;
+  /** Miles around the pin it serves; null when unset. */
+  serviceRadiusMiles: number | null;
+  /** Reaches customers only by shipping or selling online. */
+  onlineOnly: boolean;
 };
 
 /** Exported columns, in order. Anything not listed here is never exported. */
@@ -97,6 +105,10 @@ export const EXPORT_FIELDS = [
   "collabNeedTags",
   "productCount",
   "serviceCount",
+  "sellsOnline",
+  "shipsTo",
+  "serviceRadiusMiles",
+  "onlineOnly",
 ] as const satisfies readonly (keyof MapExportRow)[];
 
 /** Joins multi-valued cells in the CSV. */
@@ -139,6 +151,10 @@ export function toExportRow(
     collabNeedTags: [...(shop.collab?.needTags ?? [])],
     productCount: shop.productCount,
     serviceCount: shop.serviceCount,
+    sellsOnline: shop.reach.sellsOnline,
+    shipsTo: shop.reach.shipsTo,
+    serviceRadiusMiles: shop.reach.serviceRadiusMiles,
+    onlineOnly: shop.onlineOnly,
   };
 }
 

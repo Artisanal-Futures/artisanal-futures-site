@@ -3,16 +3,21 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { MapFilterContext, MapFilters } from "./filter";
-import type { MapShopCollab } from "./types";
+import type { MapShop, MapShopCollab } from "./types";
 import type { MapShopMatch } from "~/lib/search/map-listing-types";
 
-import { filterMapShops, hasActiveFilters, matchShops } from "./filter";
+import {
+  countActiveFilters,
+  filterMapShops,
+  hasActiveFilters,
+  matchShops,
+} from "./filter";
 import { mapShop, TEST_SLUGS } from "./test-shop";
 
 const NO_FILTERS: MapFilters = {
   query: "",
   attributes: [],
-  inPerson: false,
+  how: [],
   sectors: [],
   collab: false,
   offers: [],
@@ -26,6 +31,12 @@ const shops = [
     name: "Bread Co",
     sector: "food-land",
     precision: "exact",
+    reach: {
+      visit: true,
+      serviceRadiusMiles: null,
+      shipsTo: "NONE",
+      sellsOnline: false,
+    },
     attributeTags: ["Black Owned"],
   }),
   mapShop({
@@ -39,6 +50,12 @@ const shops = [
     name: "Clay Studio",
     sector: "art-culture",
     precision: "exact",
+    reach: {
+      visit: true,
+      serviceRadiusMiles: null,
+      shipsTo: "NONE",
+      sellsOnline: false,
+    },
     attributeTags: ["Black Owned", "Woman Owned"],
     locality: "Detroit, MI",
   }),
@@ -61,7 +78,7 @@ describe("matchShops", () => {
   it("ANDs filters and ORs within a facet", () => {
     const filters: MapFilters = {
       ...NO_FILTERS,
-      inPerson: true,
+      how: ["visit"],
       sectors: ["food-land", "clothing-adornment"],
     };
     assert.deepEqual(ids(matchShops(shops, filters)), ["a"]);
@@ -410,7 +427,7 @@ describe("hasActiveFilters", () => {
   });
 
   it("is true for any active filter", () => {
-    assert.equal(hasActiveFilters({ ...NO_FILTERS, inPerson: true }), true);
+    assert.equal(hasActiveFilters({ ...NO_FILTERS, how: ["ships"] }), true);
     assert.equal(hasActiveFilters({ ...NO_FILTERS, sectors: ["other"] }), true);
     assert.equal(hasActiveFilters({ ...NO_FILTERS, collab: true }), true);
     assert.equal(
@@ -420,6 +437,85 @@ describe("hasActiveFilters", () => {
     assert.equal(
       hasActiveFilters({ ...NO_FILTERS, needs: ["Referrals"] }),
       true,
+    );
+  });
+});
+
+describe("how to shop", () => {
+  const reach = (overrides: Partial<MapShop["reach"]> = {}) => ({
+    visit: false,
+    serviceRadiusMiles: null,
+    shipsTo: "NONE" as const,
+    sellsOnline: false,
+    ...overrides,
+  });
+  const how = [
+    // Storefront that also ships.
+    mapShop({
+      id: "store",
+      sector: "food-land",
+      reach: reach({ visit: true, shipsTo: "US" }),
+    }),
+    // Home-based, met by arrangement.
+    mapShop({ id: "home", sector: "food-land", reach: reach() }),
+    // Online-only.
+    mapShop({
+      id: "online",
+      sector: "art-culture",
+      reach: reach({ sellsOnline: true }),
+      onlineOnly: true,
+    }),
+    // Travels within a radius and sells online.
+    mapShop({
+      id: "radius",
+      sector: "art-culture",
+      reach: reach({ serviceRadiusMiles: 30, sellsOnline: true }),
+    }),
+  ];
+
+  it("matches any selected option", () => {
+    const match = (selected: MapFilters["how"]) =>
+      ids(matchShops(how, { ...NO_FILTERS, how: selected }));
+    assert.deepEqual(match(["visit"]), ["store"]);
+    assert.deepEqual(match(["local"]), ["home", "radius"]);
+    assert.deepEqual(match(["ships"]), ["store", "online", "radius"]);
+    assert.deepEqual(match(["visit", "local"]), ["store", "home", "radius"]);
+  });
+
+  it("counts each option ignoring the how selection", () => {
+    const result = filterMapShops(
+      how,
+      { ...NO_FILTERS, how: ["visit"], sectors: ["art-culture"] },
+      TEST_SLUGS,
+    );
+    assert.deepEqual(ids(result.shops), []);
+    // Narrowed by sector, not by how.
+    assert.deepEqual(result.howCounts, { visit: 0, local: 1, ships: 2 });
+    // Other facets respect the how filter.
+    assert.equal(result.sectorCounts.get("food-land"), 1);
+    assert.equal(result.sectorCounts.get("art-culture"), 0);
+  });
+});
+
+describe("countActiveFilters", () => {
+  it("is zero for defaults, ignoring the search text", () => {
+    assert.equal(countActiveFilters(NO_FILTERS), 0);
+    assert.equal(countActiveFilters({ ...NO_FILTERS, query: "bread" }), 0);
+  });
+
+  it("counts one per chip, including sectors and how", () => {
+    assert.equal(
+      countActiveFilters({
+        ...NO_FILTERS,
+        sectors: ["food-land", "art-culture"],
+        how: ["visit", "ships"],
+        attributes: ["Black Owned"],
+        category: "Candles",
+        collab: true,
+        offers: ["Referrals"],
+        needs: ["Storage space", "Skills & labor"],
+      }),
+      10,
     );
   });
 });

@@ -108,3 +108,82 @@ export function createPinImage() {
   cached = { width, height, data };
   return cached;
 }
+
+// ---------------------------------------------------------------------------
+// Parcel (online-only shops)
+// ---------------------------------------------------------------------------
+
+/**
+ * A parcel box, for shops that ship or sell online and have no place to visit.
+ * Same SDF encoding as the pin, so it takes the sector fill and ink halo the
+ * same way; the tape and lid lines are "holes" the halo fills. Anchored at
+ * its centre: it marks a general area, not a point you walk to.
+ */
+export const PARCEL_IMAGE_ID = "artisan-parcel";
+
+/** Icon canvas, CSS px. Square, with room around the box for the halo. */
+export const PARCEL_SIZE = 30;
+
+const PARCEL_CENTER = { x: 15, y: 15 };
+const PARCEL_HALF = { x: 10.5, y: 9.5 };
+const PARCEL_CORNER = 2.5;
+/** Lid seam, as a y offset from the centre, and its half-thickness. */
+const PARCEL_LID_Y = -3;
+const PARCEL_LINE_HALF = 0.85;
+const PARCEL_TAPE_HALF = 1.6;
+
+/** Signed distance to an axis-aligned box of half-size `b`, corner `r`. */
+function sdRoundBox(p: V, b: V, r: number): number {
+  const qx = Math.abs(p.x) - b.x + r;
+  const qy = Math.abs(p.y) - b.y + r;
+  const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
+  return outside + Math.min(Math.max(qx, qy), 0) - r;
+}
+
+function parcelDistance(p: V): number {
+  const local = sub(p, PARCEL_CENTER);
+  const body = sdRoundBox(local, PARCEL_HALF, PARCEL_CORNER);
+  if (body >= 0) return body;
+  // The lid seam runs edge to edge; the tape runs from the top to the seam.
+  const lid = sdRoundBox(
+    { x: local.x, y: local.y - PARCEL_LID_Y },
+    { x: PARCEL_HALF.x, y: PARCEL_LINE_HALF },
+    0,
+  );
+  const tapeTop = -PARCEL_HALF.y;
+  const tapeMid = (tapeTop + PARCEL_LID_Y) / 2;
+  const tape = sdRoundBox(
+    { x: local.x, y: local.y - tapeMid },
+    { x: PARCEL_TAPE_HALF, y: (PARCEL_LID_Y - tapeTop) / 2 },
+    0,
+  );
+  const hole = Math.min(lid, tape);
+  if (hole < 0) return Math.min(-hole, HOLE_CAP);
+  return body;
+}
+
+let parcelCached: { width: number; height: number; data: Uint8Array } | null =
+  null;
+
+/** RGBA SDF image for `map.addImage(PARCEL_IMAGE_ID, img, { sdf: true, pixelRatio })`. */
+export function createParcelImage() {
+  if (parcelCached) return parcelCached;
+  const size = PARCEL_SIZE * PIN_PIXEL_RATIO;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const d = parcelDistance({
+        x: (x + 0.5) / PIN_PIXEL_RATIO,
+        y: (y + 0.5) / PIN_PIXEL_RATIO,
+      });
+      const alpha = clamp(0.75 - d / 8, 0, 1);
+      const i = (y * size + x) * 4;
+      data[i] = 255;
+      data[i + 1] = 255;
+      data[i + 2] = 255;
+      data[i + 3] = Math.round(alpha * 255);
+    }
+  }
+  parcelCached = { width: size, height: size, data };
+  return parcelCached;
+}

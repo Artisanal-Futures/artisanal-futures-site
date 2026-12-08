@@ -34,6 +34,7 @@ import {
   formatLocality,
   offsetLocation,
   roundLocation,
+  toMapReach,
 } from "~/server/geocoding/approximate-location";
 import { syncShopCoordinates } from "~/server/geocoding/geocode-shop-address";
 import { toPublicAddress } from "~/server/lib/public-address";
@@ -773,6 +774,10 @@ export const shopsRouter = createTRPCRouter({
           shopSector: { select: { slug: true } },
           locationType: true,
           createdAt: true,
+          // How customers get the work; drives the map's "how to shop" views.
+          sellsOnline: true,
+          shipsTo: true,
+          serviceRadiusMiles: true,
           // Already public via `shopPublicSelect`; nothing new is exposed.
           collabOffers: true,
           collabOfferTags: true,
@@ -865,6 +870,7 @@ export const shopsRouter = createTRPCRouter({
           ].sort(),
           isNew: shop.createdAt.getTime() >= newSince,
           collab: toMapCollaboration(shop),
+          ...toMapReach(shop),
         };
       });
     },
@@ -1273,6 +1279,10 @@ export const shopsRouter = createTRPCRouter({
         seoImage: true,
         seoNoIndex: true,
         sectorId: true,
+        // Not in `shopPublicSelect` yet: the public profile doesn't show them.
+        sellsOnline: true,
+        shipsTo: true,
+        serviceRadiusMiles: true,
       });
       if (!shop) return null;
 
@@ -1327,6 +1337,9 @@ export const shopsRouter = createTRPCRouter({
             collabNeedTags: input.collabNeedTags ?? [],
             isPublic: input.isPublic,
             locationType: input.locationType,
+            sellsOnline: input.sellsOnline ?? false,
+            shipsTo: input.shipsTo ?? "NONE",
+            serviceRadiusMiles: input.serviceRadiusMiles ?? null,
             address: {
               create: {
                 ...streetFieldsFor(input.locationType, input.address),
@@ -1446,6 +1459,10 @@ export const shopsRouter = createTRPCRouter({
               collabNeedTags: input.collabNeedTags,
               isPublic: input?.isPublic,
               locationType: input.locationType,
+              // Omitted (undefined) leaves these as-is; a null radius clears it.
+              sellsOnline: input.sellsOnline,
+              shipsTo: input.shipsTo,
+              serviceRadiusMiles: input.serviceRadiusMiles,
             },
           });
 

@@ -1,4 +1,5 @@
 import type { CollaborationTag } from "~/lib/constants/collaboration-tags";
+import type { ShippingScopeValue } from "~/lib/constants/shipping-scope";
 
 /** A shop's public "Open to collaborate" listing. */
 export type MapShopCollab = {
@@ -8,6 +9,18 @@ export type MapShopCollab = {
   needTags: CollaborationTag[];
   offers: string | null;
   needs: string | null;
+};
+
+/** How customers can get a shop's work. */
+export type MapShopReach = {
+  /** A storefront customers can visit. */
+  visit: boolean;
+  /** Serves customers within this many miles of its location; null if unset. */
+  serviceRadiusMiles: number | null;
+  /** Farthest it ships; "NONE" when it doesn't. */
+  shipsTo: ShippingScopeValue;
+  /** Sells through its own site or a marketplace. */
+  sellsOnline: boolean;
 };
 
 export type MapShop = {
@@ -45,4 +58,11 @@ export type MapShop = {
   isNew: boolean;
   /** Open-to-collaborate listing; null when the shop hasn't filled one in. */
   collab: MapShopCollab | null;
+  /** How customers can get the shop's work. */
+  reach: MapShopReach;
+  /**
+   * Ships or sells online, isn't a storefront and has no service radius: its
+   * pin is only a home area, not a place to go. Computed on the server.
+   */
+  onlineOnly: boolean;
 };

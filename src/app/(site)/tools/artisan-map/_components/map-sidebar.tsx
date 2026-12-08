@@ -1,19 +1,21 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
+  ChevronDown,
   Handshake,
   MapPin,
   MapPinOff,
   Navigation,
+  Package,
   SearchIcon,
   SlidersHorizontal,
-  Store,
   X,
 } from "lucide-react";
 import { useDebouncedCallback } from "use-debounce";
 
+import type { HowToShop } from "../_lib/reach";
 import type { MapShop } from "../_lib/types";
 import type { CategoryFilterProps } from "./category-filter";
 import type { CollabFilterProps } from "./collab-filter";
@@ -24,6 +26,11 @@ import { STORE_ATTRIBUTES } from "~/lib/constants/store-attributes";
 import { cn } from "~/lib/utils";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "~/components/ui/collapsible";
 import {
   Empty,
   EmptyContent,
@@ -38,18 +45,24 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "~/components/ui/input-group";
+import { Label } from "~/components/ui/label";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "~/components/ui/popover";
-import { Toggle } from "~/components/ui/toggle";
 import { FuzzyNotice } from "~/app/(site)/(shops-goods-services)/_components/search-results-status";
 
 import { formatDistance } from "../_lib/map-stats";
+import { formatShipsTo, HOW_TO_SHOP } from "../_lib/reach";
 import { CategoryFilter } from "./category-filter";
-import { CollabFilter, collabFilterChips } from "./collab-filter";
+import {
+  activeCollabCount,
+  CollabFilter,
+  collabFilterChips,
+} from "./collab-filter";
 import { ActiveFilterChips, FilterChecklist } from "./filter-checklist";
+import { HowToShopFilter } from "./how-to-shop-filter";
 import { useMapSectors } from "./map-sectors-context";
 import { MatchedItems } from "./matched-items";
 import { SectorChips, SectorDot } from "./sector-chips";
@@ -66,13 +79,19 @@ type SearchBoxProps = {
   onChange: (value: string) => void;
   /** Narrow screens need a shorter hint than the sidebar's. */
   placeholder?: string;
+  /** For a visible `<label htmlFor>`; without one the input labels itself. */
+  id?: string;
+  /** "lg" is the sidebar's taller, primary search. */
+  size?: "default" | "lg";
   className?: string;
 };
 
 export function SearchBox({
   value,
   onChange,
-  placeholder = "Search products, services, shops, or places…",
+  placeholder = "Products, services, shop names, places…",
+  id,
+  size = "default",
   className,
 }: SearchBoxProps) {
   const [text, setText] = useState(value);
@@ -100,20 +119,31 @@ export function SearchBox({
   };
 
   return (
-    <InputGroup className={className}>
+    <InputGroup
+      className={cn(size === "lg" && "bg-background h-11", className)}
+    >
       <InputGroupAddon>
-        <SearchIcon className="size-4" aria-hidden />
+        <SearchIcon
+          className={cn(size === "lg" ? "size-5" : "size-4")}
+          aria-hidden
+        />
       </InputGroupAddon>
       <InputGroupInput
+        id={id}
         type="search"
-        aria-label="Search products, services, shops, places, or tags"
+        aria-label={
+          id ? undefined : "Search products, services, shops, places, or tags"
+        }
         placeholder={placeholder}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
           commit(e.target.value);
         }}
-        className="[&::-webkit-search-cancel-button]:hidden"
+        className={cn(
+          "[&::-webkit-search-cancel-button]:hidden",
+          size === "lg" && "text-base md:text-base",
+        )}
       />
       {text && (
         <InputGroupAddon align="inline-end">
@@ -214,9 +244,11 @@ export type MapSidebarProps = CollabFilterProps & {
   onQueryChange: (value: string) => void;
   attributes: string[];
   onToggleAttribute: AttributeProps["onToggle"];
-  /** Only show storefronts pinned at a public street address. */
-  inPerson: boolean;
-  onInPersonChange: (on: boolean) => void;
+  /** How-to-shop selection; `[]` means all. */
+  how: HowToShop[];
+  onHowChange: (next: HowToShop[]) => void;
+  /** Per-option how-to-shop counts (ignoring the how filter itself). */
+  howCounts: Record<HowToShop, number>;
   /** Per-attribute facet counts (ignoring the attribute filter itself). */
   attributeCounts?: Map<string, number>;
   /** Selected sectors; `[]` means all. */
@@ -241,8 +273,13 @@ export type MapSidebarProps = CollabFilterProps & {
   onHoverShop: (id: string | null) => void;
   /** Hide the search box + attribute controls (mobile has its own). */
   hideControls?: boolean;
-  /** Expand the card inline under a selected shop that has no location. */
+  /** Expand the card inline under a selected shop the map isn't showing. */
   inlineCard?: boolean;
+  /**
+   * Whether the map shows a pin for `shop` (and so its popup card). Defaults
+   * to "has a location"; the online-only views can hide located shops.
+   */
+  hasPin?: (shop: MapShop) => boolean;
   /** Clicking the selected item again deselects it. */
   toggleSelected?: boolean;
   className?: string;
@@ -255,8 +292,9 @@ export function MapSidebar({
   onQueryChange,
   attributes,
   onToggleAttribute,
-  inPerson,
-  onInPersonChange,
+  how,
+  onHowChange,
+  howCounts,
   attributeCounts,
   sectors,
   onSectorsChange,
@@ -284,11 +322,28 @@ export function MapSidebar({
   onHoverShop,
   hideControls = false,
   inlineCard = false,
+  hasPin = (shop) => shop.location !== null,
   toggleSelected = false,
   className,
 }: MapSidebarProps) {
   const allSectors = useMapSectors();
-  const located = shops.filter((s) => s.location !== null);
+  const searchId = useId();
+  // Category, attributes and collaboration sit behind "More filters". It
+  // starts open when one of them is already on (e.g. from a shared link), and
+  // opens whenever another one turns on from elsewhere (the Breakdown chart),
+  // so an active filter is never hidden. It never closes on its own.
+  const moreCount =
+    (categoryFilter.selected ? 1 : 0) +
+    attributes.length +
+    activeCollabCount({ collab, offers, needs });
+  const [moreOpen, setMoreOpen] = useState(moreCount > 0);
+  const [prevMoreCount, setPrevMoreCount] = useState(moreCount);
+  if (moreCount !== prevMoreCount) {
+    setPrevMoreCount(moreCount);
+    if (moreCount > prevMoreCount) setMoreOpen(true);
+  }
+
+  const located = shops.filter((s) => s.location !== null && !s.onlineOnly);
   // Nearest-first once the user has shared their location.
   if (distances) {
     located.sort(
@@ -296,7 +351,8 @@ export function MapSidebar({
         (distances.get(a.id) ?? Infinity) - (distances.get(b.id) ?? Infinity),
     );
   }
-  const unlocated = shops.filter((s) => s.location === null);
+  const onlineOnly = shops.filter((s) => s.onlineOnly);
+  const unlocated = shops.filter((s) => s.location === null && !s.onlineOnly);
 
   const itemRefs = useRef(new Map<string, HTMLLIElement>());
   useEffect(() => {
@@ -309,7 +365,7 @@ export function MapSidebar({
   const renderItem = (shop: MapShop) => {
     const selected = shop.id === selectedShopId;
     const hovered = shop.id === hoveredShopId;
-    const expanded = selected && inlineCard && shop.location === null;
+    const expanded = selected && inlineCard && !hasPin(shop);
     const showOwner =
       !!shop.ownerName &&
       shop.ownerName.trim().toLowerCase() !== shop.name.trim().toLowerCase();
@@ -391,10 +447,26 @@ export function MapSidebar({
                     : "text-muted-foreground/70",
                 )}
               >
-                <MapPin className="size-3 shrink-0" aria-hidden />
-                <span className="truncate">
-                  {shop.locality ?? "Location not listed"}
-                </span>
+                {shop.onlineOnly ? (
+                  <>
+                    <Package className="size-3 shrink-0" aria-hidden />
+                    <span className="truncate">
+                      {[
+                        formatShipsTo(shop.reach.shipsTo) ?? "Sells online",
+                        shop.locality,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <MapPin className="size-3 shrink-0" aria-hidden />
+                    <span className="truncate">
+                      {shop.locality ?? "Location not listed"}
+                    </span>
+                  </>
+                )}
               </span>
               <span className="text-muted-foreground flex items-center gap-1 text-xs">
                 <span className="grid size-3 shrink-0 place-items-center">
@@ -480,46 +552,87 @@ export function MapSidebar({
       <div className="flex shrink-0 flex-col gap-3 border-b p-3">
         {!hideControls && (
           <>
-            <SearchBox value={query} onChange={onQueryChange} />
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={searchId} className="text-sm font-semibold">
+                Search the map
+              </Label>
+              <SearchBox
+                id={searchId}
+                size="lg"
+                value={query}
+                onChange={onQueryChange}
+              />
+            </div>
+            <HowToShopFilter
+              selected={how}
+              onChange={onHowChange}
+              counts={howCounts}
+            />
             <SectorChips
               selected={sectors}
               onChange={onSectorsChange}
               counts={sectorCounts}
               totals={sectorTotals}
             />
-            <div className="flex flex-wrap items-center gap-2">
-              <CategoryFilter {...categoryFilter} />
-              <AttributeFilter
-                selected={attributes}
-                onToggle={onToggleAttribute}
-                counts={attributeCounts}
-              />
-              <CollabFilter
-                collab={collab}
-                onCollabChange={onCollabChange}
-                collabCount={collabCount}
-                offers={offers}
-                onToggleOffer={onToggleOffer}
-                offerCounts={offerCounts}
-                needs={needs}
-                onToggleNeed={onToggleNeed}
-                needCounts={needCounts}
-              />
-              <Toggle
-                variant="outline"
-                size="sm"
-                pressed={inPerson}
-                onPressedChange={onInPersonChange}
-                aria-label="Only storefronts you can visit"
-                title="Only storefronts you can visit"
-                className="gap-1.5 px-2.5"
-              >
-                <Store aria-hidden />
-                Storefronts
-              </Toggle>
-            </div>
+            <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
+              <CollapsibleTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground hover:text-foreground -ml-2 h-7 gap-1 px-2"
+                >
+                  <ChevronDown
+                    className={cn(
+                      "transition-transform",
+                      moreOpen ? "rotate-0" : "-rotate-90",
+                    )}
+                    aria-hidden
+                  />
+                  More filters
+                  {moreCount > 0 && (
+                    <span className="tabular-nums">({moreCount})</span>
+                  )}
+                </Button>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <div className="flex flex-wrap items-center gap-2 pt-2">
+                  <CategoryFilter {...categoryFilter} />
+                  <AttributeFilter
+                    selected={attributes}
+                    onToggle={onToggleAttribute}
+                    counts={attributeCounts}
+                  />
+                  <CollabFilter
+                    collab={collab}
+                    onCollabChange={onCollabChange}
+                    collabCount={collabCount}
+                    offers={offers}
+                    onToggleOffer={onToggleOffer}
+                    offerCounts={offerCounts}
+                    needs={needs}
+                    onToggleNeed={onToggleNeed}
+                    needCounts={needCounts}
+                  />
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
             <ActiveFilterChips
               chips={[
+                ...sectors.map((slug) => ({
+                  key: `sector:${slug}`,
+                  label: findSector(allSectors, slug).shortName,
+                  onRemove: () =>
+                    onSectorsChange(sectors.filter((s) => s !== slug)),
+                })),
+                ...HOW_TO_SHOP.filter((option) =>
+                  how.includes(option.value),
+                ).map((option) => ({
+                  key: `how:${option.value}`,
+                  label: option.label,
+                  onRemove: () =>
+                    onHowChange(how.filter((h) => h !== option.value)),
+                })),
                 ...(categoryFilter.selected
                   ? [
                       {
@@ -623,7 +736,12 @@ export function MapSidebar({
               ),
             )}
             {section(
-              "Online / location unknown",
+              "Ships / online only",
+              onlineOnly,
+              <Package className="size-3.5" aria-hidden />,
+            )}
+            {section(
+              "Location not listed",
               unlocated,
               <MapPinOff className="size-3.5" aria-hidden />,
             )}

@@ -56,8 +56,9 @@ export default async function ArtisanMapPage({ searchParams }: PageProps) {
             Artisan Map
           </h1>
           <p className="text-muted-foreground text-xs sm:text-sm">
-            Discover artisans in our network. Storefronts are pinned exactly;
-            everyone else shows an approximate area, never a home address.
+            Find artisans you can visit, who come to you, or who ship to you.
+            Storefronts are pinned exactly; everyone else shows a general area,
+            never a home address.
           </p>
         </header>
         <Suspense

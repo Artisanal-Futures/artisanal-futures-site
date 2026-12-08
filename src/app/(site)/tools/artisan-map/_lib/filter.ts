@@ -1,3 +1,4 @@
+import type { HowToShop } from "./reach";
 import type { MapShop } from "./types";
 import type { MapUrlState } from "./url-state";
 import type { CollaborationTag } from "~/lib/constants/collaboration-tags";
@@ -6,6 +7,7 @@ import type { MapShopMatch } from "~/lib/search/map-listing-types";
 import { countCollabTags } from "./collab";
 import { countCategories } from "./listing-search";
 import { countAttributes } from "./map-stats";
+import { HOW_TO_SHOP, HOW_TO_SHOP_PREDICATES, matchesHow } from "./reach";
 import { countSectors } from "./sectors";
 
 /**
@@ -23,7 +25,7 @@ export type MapFilters = Pick<
   MapUrlState,
   | "query"
   | "attributes"
-  | "inPerson"
+  | "how"
   | "sectors"
   | "collab"
   | "offers"
@@ -59,6 +61,8 @@ export type MapFilterResult = {
   attributeCounts: Map<string, number>;
   /** Per-sector counts under every filter but `sectors`. */
   sectorCounts: Map<string, number>;
+  /** Per-option "how to shop" counts under every filter but `how`. */
+  howCounts: Record<HowToShop, number>;
   /** Shops open to collaborate under every filter but `collab`. */
   collabCount: number;
   /** Per-tag "Can offer" counts under every filter but `offers`. */
@@ -103,8 +107,7 @@ const FILTERS: {
     needle
       ? (shop) => matchesQuery(shop, needle) || !!matches?.has(shop.id)
       : null,
-  // Storefronts you can visit: street-pinned (exact) shops.
-  inPerson: (on) => (on ? (shop) => shop.precision === "exact" : null),
+  how: (how) => (how.length > 0 ? (shop) => matchesHow(shop, how) : null),
   attributes: (attributes) =>
     attributes.length > 0
       ? (shop) => shop.attributeTags.some((tag) => attributes.includes(tag))
@@ -183,6 +186,36 @@ export function hasActiveFilters(filters: MapFilters): boolean {
   );
 }
 
+/**
+ * How many filter chips are showing: one per selected sector, attribute, how
+ * option, collaboration tag, plus the category and "Open to collaborate".
+ * The search text isn't a chip and doesn't count.
+ */
+export function countActiveFilters(filters: MapFilters): number {
+  return (
+    filters.sectors.length +
+    filters.how.length +
+    filters.attributes.length +
+    (filters.category ? 1 : 0) +
+    (filters.collab ? 1 : 0) +
+    filters.offers.length +
+    filters.needs.length
+  );
+}
+
+/** Shops matching each how-to-shop option; a shop can count toward several. */
+function countHow(shops: MapShop[]): Record<HowToShop, number> {
+  const counts = Object.fromEntries(
+    HOW_TO_SHOP.map(({ value }) => [value, 0]),
+  ) as Record<HowToShop, number>;
+  for (const shop of shops) {
+    for (const { value } of HOW_TO_SHOP) {
+      if (HOW_TO_SHOP_PREDICATES[value](shop)) counts[value] += 1;
+    }
+  }
+  return counts;
+}
+
 const byName = (a: MapShop, b: MapShop) =>
   a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 
@@ -201,6 +234,7 @@ export function filterMapShops(
     shops: [...matching()].sort(byName),
     attributeCounts: countAttributes(matching("attributes")),
     sectorCounts: countSectors(matching("sectors"), sectorSlugs),
+    howCounts: countHow(matching("how")),
     collabCount: matching("collab").filter((shop) => shop.collab !== null)
       .length,
     offerCounts: countCollabTags(matching("offers"), "offerTags"),

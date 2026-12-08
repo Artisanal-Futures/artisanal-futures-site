@@ -7,6 +7,7 @@ import type { BoundaryLayerId } from "../_lib/boundaries";
 import type { BoundaryStatus } from "./boundary-overlay";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
 import { Label } from "~/components/ui/label";
 import {
   Popover,
@@ -14,6 +15,7 @@ import {
   PopoverTrigger,
 } from "~/components/ui/popover";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
+import { Separator } from "~/components/ui/separator";
 
 import {
   BOUNDARY_LAYER_IDS,
@@ -25,22 +27,30 @@ const NONE = "none";
 
 /**
  * The map's "Layers" button (under Near me): pick one Detroit boundary
- * overlay, or none.
+ * overlay, or none, and turn shops' service areas on or off.
  */
 export function MapLayersControl({
   value,
   onChange,
   status,
+  serviceAreas = false,
+  onServiceAreasChange,
   className,
 }: {
   value: BoundaryLayerId | null;
   onChange: (layer: BoundaryLayerId | null) => void;
   /** Load state of the active layer's file. */
   status: BoundaryStatus;
+  /** Service-area circles on; the checkbox shows when it can be changed. */
+  serviceAreas?: boolean;
+  onServiceAreasChange?: (on: boolean) => void;
   className?: string;
 }) {
   const id = useId();
   const active = value ? BOUNDARY_LAYERS[value] : null;
+  const label = [active?.label, serviceAreas ? "service areas" : null]
+    .filter(Boolean)
+    .join(" and ");
 
   return (
     <Popover>
@@ -49,29 +59,56 @@ export function MapLayersControl({
           type="button"
           variant="secondary"
           size="icon"
-          aria-label={
-            active ? `Map layers, showing ${active.label}` : "Map layers"
-          }
+          aria-label={label ? `Map layers, showing ${label}` : "Map layers"}
           title="Map layers"
           className={cn(
             "border-border bg-card text-foreground hover:bg-secondary relative size-[31px] rounded-[4px] border shadow-xs",
-            active && "bg-secondary",
+            (active ?? serviceAreas) && "bg-secondary",
             className,
           )}
         >
           <Layers className="size-4" aria-hidden />
-          {active && (
+          {(active ?? serviceAreas) && (
             <span
               aria-hidden
               className={cn(
                 "border-card absolute -top-1 -right-1 size-2.5 rounded-full border-2",
-                status === "error" ? "bg-destructive" : "bg-primary",
+                active && status === "error" ? "bg-destructive" : "bg-primary",
               )}
             />
           )}
         </Button>
       </PopoverTrigger>
       <PopoverContent side="left" align="start" className="w-64">
+        {onServiceAreasChange && (
+          <>
+            <h2 className="text-sm leading-none font-semibold">Shops</h2>
+            <div className="mt-3 flex items-start gap-2">
+              <Checkbox
+                id={`${id}-areas`}
+                checked={serviceAreas}
+                onCheckedChange={(checked) =>
+                  onServiceAreasChange(checked === true)
+                }
+                aria-describedby={`${id}-areas-hint`}
+                className="mt-px"
+              />
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`${id}-areas`} className="font-normal">
+                  Service areas
+                </Label>
+                <p
+                  id={`${id}-areas-hint`}
+                  className="text-muted-foreground text-xs"
+                >
+                  How far shops travel to customers. Overlaps show where
+                  you&apos;re covered by several.
+                </p>
+              </div>
+            </div>
+            <Separator className="my-3" />
+          </>
+        )}
         <h2 className="text-sm leading-none font-semibold">Boundaries</h2>
         <p className="text-muted-foreground mt-1 mb-3 text-xs">
           Overlay Detroit civic areas under the pins.

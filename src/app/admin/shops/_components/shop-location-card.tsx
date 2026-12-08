@@ -1,11 +1,17 @@
 "use client";
 
 import type { UseFormReturn } from "react-hook-form";
+import { useId } from "react";
 
 import type {
   ShopFormData,
   ShopLocationTypeValue,
 } from "~/lib/validators/shop";
+import {
+  MAX_SERVICE_RADIUS_MILES,
+  SHIPPING_SCOPE_LABELS,
+  SHIPPING_SCOPES,
+} from "~/lib/constants/shipping-scope";
 import { cn } from "~/lib/utils";
 import { SHOP_LOCATION_TYPES } from "~/lib/validators/shop";
 import {
@@ -17,13 +23,17 @@ import {
 } from "~/components/ui/card";
 import {
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "~/components/ui/form";
+import { Input } from "~/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
+import { FancySwitchFormField } from "~/components/inputs/fancy-switch-form-field";
 import { InputFormField } from "~/components/inputs/input-form-field";
+import { SelectFormField } from "~/components/inputs/select-form-field";
 
 type Props = {
   form: UseFormReturn<ShopFormData>;
@@ -34,6 +44,11 @@ const LOCATION_TYPE_OPTIONS = Object.entries(SHOP_LOCATION_TYPES) as [
   ShopLocationTypeValue,
   (typeof SHOP_LOCATION_TYPES)[ShopLocationTypeValue],
 ][];
+
+const SHIPS_TO_OPTIONS = SHIPPING_SCOPES.map((scope) => ({
+  value: scope,
+  label: SHIPPING_SCOPE_LABELS[scope],
+}));
 
 /** "City, ST", either part alone, or null. */
 function formatLocality(city?: string | null, state?: string | null) {
@@ -171,7 +186,86 @@ export function ShopLocationCard({ form, disabled }: Props) {
           />
           <p className="text-muted-foreground text-sm">{publicNote}</p>
         </div>
+
+        <ReachFields form={form} disabled={disabled} />
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * Sells online, how far it ships, and a service radius. Independent of the
+ * location type: a storefront can also ship. The map uses these to show
+ * online-only shops and service areas.
+ */
+function ReachFields({ form, disabled }: Props) {
+  const headingId = useId();
+  return (
+    <div
+      role="group"
+      aria-labelledby={headingId}
+      className="space-y-3 border-t pt-6"
+    >
+      <div className="space-y-1">
+        <h3 id={headingId} className="text-sm leading-none font-medium">
+          How customers get your work
+        </h3>
+        <p className="text-muted-foreground text-sm">
+          Shown on the Artisan Map alongside your location.
+        </p>
+      </div>
+      <FancySwitchFormField
+        form={form}
+        name="sellsOnline"
+        label="Sells online"
+        description="Customers can buy through your website or a marketplace."
+        disabled={disabled}
+      />
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <SelectFormField
+          form={form}
+          name="shipsTo"
+          label="Ships to"
+          description="The farthest you ship physical goods."
+          className="col-span-1"
+          values={SHIPS_TO_OPTIONS}
+          disabled={disabled}
+        />
+        <FormField
+          control={form.control}
+          name="serviceRadiusMiles"
+          render={({ field }) => (
+            <FormItem className="col-span-1">
+              <FormLabel>Service radius (miles)</FormLabel>
+              <FormControl>
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={MAX_SERVICE_RADIUS_MILES}
+                  step={1}
+                  placeholder="e.g. 25"
+                  disabled={disabled}
+                  name={field.name}
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  value={field.value ?? ""}
+                  // Blank clears the radius; the schema checks the range.
+                  onChange={(event) => {
+                    const raw = event.target.value;
+                    field.onChange(raw === "" ? null : Number(raw));
+                  }}
+                />
+              </FormControl>
+              <FormDescription>
+                If you travel to customers or serve a set area. Leave blank if
+                not.
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </div>
+    </div>
   );
 }

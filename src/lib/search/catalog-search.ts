@@ -179,6 +179,60 @@ export function expandTerm(term: string): string[] {
   return synonyms ? [normalized, ...synonyms] : [normalized];
 }
 
+/**
+ * Singular forms of a plural token: "baskets" -> "basket", "boxes" -> "box",
+ * "berries" -> "berry", "glasses" -> "glass".
+ *
+ * Matching is prefix-at-word-start, so "basket" already finds "baskets" — but
+ * not the other way round: "baskets" is not a prefix of "Basket", so a plural
+ * query missed every singular listing. A few plain-English rules cover the
+ * catalog without pulling in a stemmer. Short tokens are left alone ("bus",
+ * "gas"), as are words that only look plural ("dress", "citrus", "iris").
+ */
+export function singularForms(token: string): string[] {
+  if (token.length < 4) return [];
+  let form: string | null = null;
+  if (token.endsWith("ies")) form = `${token.slice(0, -3)}y`;
+  else if (/(?:ss|sh|ch|x|z)es$/.test(token)) form = token.slice(0, -2);
+  else if (token.endsWith("s") && !/(?:ss|us|is)$/.test(token)) {
+    form = token.slice(0, -1);
+  }
+  return form && form.length >= MIN_TOKEN_LENGTH ? [form] : [];
+}
+
+/**
+ * Every form a token is searched as: the term, how much a hit on it counts,
+ * and whether it must match a whole word. The token itself counts in full, its
+ * singular almost as much (it is the same thing), and synonyms of either at
+ * half.
+ *
+ * Singulars match whole words only. Someone who typed all of "baskets" wants
+ * baskets; letting its singular match as a word start would bring "Basketball"
+ * back in through the side door.
+ */
+function searchVariants(token: string): [string, number, boolean][] {
+  const variants = new Map<string, [number, boolean]>();
+  const put = (term: string, factor: number, wholeWordOnly: boolean) => {
+    const existing = variants.get(term);
+    if (!existing || existing[0] < factor) {
+      variants.set(term, [factor, wholeWordOnly]);
+    }
+  };
+
+  const singulars = singularForms(token);
+  put(token, 1, false);
+  for (const singular of singulars) put(singular, SINGULAR_FACTOR, true);
+  for (const synonym of expandTerm(token).slice(1)) {
+    put(synonym, SYNONYM_FACTOR, false);
+  }
+  for (const singular of singulars) {
+    for (const synonym of expandTerm(singular).slice(1)) {
+      put(synonym, SYNONYM_FACTOR, true);
+    }
+  }
+  return [...variants].map(([term, [factor, whole]]) => [term, factor, whole]);
+}
+
 /* -------------------------------------------------------------------------- */
 /* Haystacks                                                                   */
 /* -------------------------------------------------------------------------- */
@@ -217,23 +271,47 @@ type Haystack = {
 /** Haystacks are normalised, so word characters are just ASCII alphanumerics. */
 const WORD_CHARACTER = /[a-z0-9]/;
 
+/** Plural endings that still count as the same word ("mug" in "mugs"). */
+const PLURAL_TAIL = /^(?:s|es)(?![a-z0-9])/;
+
 /**
- * True when `term` appears at the start of a word in `haystack`.
+ * How well `term` matches a word start in `haystack`: 1 when it is the whole
+ * word (or the word plus a plural ending), PARTIAL_WORD_FACTOR when it is only
+ * the start of a longer word ("basket" in "basketball"), 0 when absent.
  *
  * Plain substring matching is too forgiving in a way users notice: "div"
  * matches "in-div-idual", "span" matches "spandex". Anchoring to a word start
  * keeps the useful looseness — "mug" still matches "mugs", "michigan" still
  * matches inside the multi-word tag "Made in Michigan" — while dropping the
  * mid-word noise.
+ *
+ * Partial hits still count — someone may stop typing at "basket" on the way to
+ * "basketball" — but they rank below listings that are actually baskets.
  */
-function includesAtWordStart(haystack: string, term: string): boolean {
+/** Like `wordStartMatch`, but a longer word that merely starts with `term` scores 0. */
+const wholeWordMatch = (haystack: string, term: string) =>
+  wordStartMatch(haystack, term) === 1 ? 1 : 0;
+
+function wordStartMatch(haystack: string, term: string): number {
+  let best = 0;
   let index = haystack.indexOf(term);
   while (index !== -1) {
     const previous = index > 0 ? haystack[index - 1] : undefined;
-    if (previous === undefined || !WORD_CHARACTER.test(previous)) return true;
+    if (previous === undefined || !WORD_CHARACTER.test(previous)) {
+      const rest = haystack.slice(index + term.length);
+      const next = rest[0];
+      if (
+        next === undefined ||
+        !WORD_CHARACTER.test(next) ||
+        PLURAL_TAIL.test(rest)
+      ) {
+        return 1;
+      }
+      best = PARTIAL_WORD_FACTOR;
+    }
     index = haystack.indexOf(term, index + 1);
   }
-  return false;
+  return best;
 }
 
 function buildHaystack(row: SearchableRow): Haystack {
@@ -278,6 +356,17 @@ const WEIGHTS = {
 /** Matches reached only through a synonym count for half. */
 const SYNONYM_FACTOR = 0.5;
 
+/** A plural query matching the singular ("baskets" -> "Basket"). */
+const SINGULAR_FACTOR = 0.9;
+
+/**
+ * A token that is only the start of a longer word ("basket" in "basketball").
+ * Kept above 0.5 so the weakest strict match (a partial description hit through
+ * a synonym: 4 x 0.5 x 0.6 = 1.2) still outranks every fuzzy score, which tops
+ * out at 1.
+ */
+const PARTIAL_WORD_FACTOR = 0.6;
+
 /**
  * Human-readable reasons a row matched, so the UI can explain itself: every
  * field a token was found in, not just the highest-weighted one, or a shop-name
@@ -309,7 +398,12 @@ function scoreHaystack(
   if (haystack.name === normalizedQuery) {
     score += WEIGHTS.exactName;
     reasons.add("name");
-  } else if (haystack.name.startsWith(normalizedQuery)) {
+  } else if (
+    haystack.name.startsWith(normalizedQuery) &&
+    wordStartMatch(haystack.name, normalizedQuery) === 1
+  ) {
+    // Only at a word boundary: "Basket Weaving Kit" earns it for "basket",
+    // "Basketball Shorts" does not, or it would outrank "Woven Basket".
     score += WEIGHTS.namePrefix;
     reasons.add("name");
   } else if (tokens.length > 1 && haystack.name.includes(normalizedQuery)) {
@@ -319,40 +413,22 @@ function scoreHaystack(
   }
 
   for (const token of tokens) {
-    const variants = expandTerm(token);
     let best = 0;
 
-    for (const [index, variant] of variants.entries()) {
-      // The token itself is variants[0]; anything after it is a synonym.
-      const factor = index === 0 ? 1 : SYNONYM_FACTOR;
-
+    for (const [variant, factor, wholeWordOnly] of searchVariants(token)) {
+      const match = wholeWordOnly ? wholeWordMatch : wordStartMatch;
       const candidates: [number, MatchReason][] = [
-        [
-          includesAtWordStart(haystack.name, variant) ? WEIGHTS.name : 0,
-          "name",
-        ],
+        [WEIGHTS.name * match(haystack.name, variant), "name"],
         [
           haystack.tags.includes(variant)
             ? WEIGHTS.tagExact
-            : includesAtWordStart(haystack.tagText, variant)
-              ? WEIGHTS.tagPartial
-              : 0,
+            : WEIGHTS.tagPartial * match(haystack.tagText, variant),
           "tag",
         ],
+        [WEIGHTS.category * match(haystack.categories, variant), "category"],
+        [WEIGHTS.shop * match(haystack.shop, variant), "shop"],
         [
-          includesAtWordStart(haystack.categories, variant)
-            ? WEIGHTS.category
-            : 0,
-          "category",
-        ],
-        [
-          includesAtWordStart(haystack.shop, variant) ? WEIGHTS.shop : 0,
-          "shop",
-        ],
-        [
-          includesAtWordStart(haystack.description, variant)
-            ? WEIGHTS.description
-            : 0,
+          WEIGHTS.description * match(haystack.description, variant),
           "description",
         ],
       ];
@@ -463,8 +539,8 @@ export function scoreCatalog<T extends SearchableRow>(
 
 /**
  * The typo-tolerant pass on its own, best first. Scores fall in (0, 1], and
- * the weakest strict match scores 2 (a description hit through a synonym), so
- * these always rank below strict matches.
+ * the weakest strict match scores 1.2 (a partial-word description hit through
+ * a synonym), so these always rank below strict matches.
  */
 export function scoreFuzzy<T extends SearchableRow>(
   candidates: T[],

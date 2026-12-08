@@ -13,6 +13,7 @@ import { useDebouncedCallback } from "use-debounce";
 
 import type { BoundaryLayerId } from "../_lib/boundaries";
 import type { LatLng } from "../_lib/map-stats";
+import type { HowToShop, OnlineView } from "../_lib/reach";
 import type { MapShop } from "../_lib/types";
 import type { MapUrlUpdates, MapViewport } from "../_lib/url-state";
 import type { MapCategoryTree } from "./category-filter";
@@ -31,9 +32,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "~/components/ui/drawer";
-import { Label } from "~/components/ui/label";
 import { Separator } from "~/components/ui/separator";
-import { Switch } from "~/components/ui/switch";
 
 import { groupCoLocatedShops } from "../_lib/co-located";
 import {
@@ -41,13 +40,18 @@ import {
   serializeCollabTags,
   toggleCollabTag,
 } from "../_lib/collab";
-import { filterMapShops, hasActiveFilters } from "../_lib/filter";
+import {
+  countActiveFilters,
+  filterMapShops,
+  hasActiveFilters,
+} from "../_lib/filter";
 import {
   countCategories,
   mapCategoryContext,
   rankShopsByMatch,
 } from "../_lib/listing-search";
 import { computeMapStats, distanceMiles } from "../_lib/map-stats";
+import { DEFAULT_ONLINE_VIEW, parseHow } from "../_lib/reach";
 import {
   countSectors,
   nextSectors,
@@ -58,18 +62,26 @@ import {
 import {
   applyUrlUpdates,
   clearFilterUpdates,
+  howUpdates,
   parseList,
   parseMapUrlState,
   viewportUpdates,
 } from "../_lib/url-state";
 import { ArtisanMapLazy } from "./artisan-map-lazy";
 import { CategoryList } from "./category-filter";
-import { activeCollabCount, CollabFilterPanel } from "./collab-filter";
+import { CollabFilterPanel } from "./collab-filter";
+import { HowToShopFilter } from "./how-to-shop-filter";
 import { MapAbout } from "./map-about";
 import { MapListingDialog } from "./map-listing-dialog";
 import { useMapSectors } from "./map-sectors-context";
 import { AttributeChecklist, MapSidebar, SearchBox } from "./map-sidebar";
 import { MapStatsBar } from "./map-stats-bar";
+import { OnlineOnlyPanel } from "./online-only-panel";
+import {
+  CoverageEmptyNote,
+  CoverageFocusChip,
+  OnlineViewControl,
+} from "./online-view-control";
 import { SectorChips } from "./sector-chips";
 import { ShopMapCard } from "./shop-map-card";
 import { useListingSearch } from "./use-listing-search";
@@ -120,9 +132,11 @@ export function ArtisanMapExplorer({
   );
 
   const urlState = parseMapUrlState(searchParams, sectorSlugs);
-  const { query, inPerson, collab, category, layer } = urlState;
+  const { query, collab, category, layer, online, areas } = urlState;
   // List params are re-parsed from their raw strings so their identity (and
   // the filtering below) only changes with them, not with `?shop=`.
+  const howKey = urlState.how.join(",");
+  const how = useMemo(() => parseHow(howKey), [howKey]);
   const attributeParam = searchParams.get("attributes");
   const sectorParam = searchParams.get("sectors");
   const attributes = useMemo(() => parseList(attributeParam), [attributeParam]);
@@ -201,7 +215,7 @@ export function ArtisanMapExplorer({
   const filters = useMemo(
     () => ({
       query: appliedQuery,
-      inPerson,
+      how,
       attributes,
       sectors,
       collab,
@@ -209,21 +223,13 @@ export function ArtisanMapExplorer({
       needs,
       category,
     }),
-    [
-      appliedQuery,
-      inPerson,
-      attributes,
-      sectors,
-      collab,
-      offers,
-      needs,
-      category,
-    ],
+    [appliedQuery, how, attributes, sectors, collab, offers, needs, category],
   );
   const {
     shops: filtered,
     attributeCounts,
     sectorCounts,
+    howCounts,
     collabCount,
     offerCounts,
     needCounts,
@@ -265,15 +271,26 @@ export function ArtisanMapExplorer({
 
   // From the URL, not the applied query, so "Clear filters" shows at once.
   const hasFilters = hasActiveFilters({ ...filters, query });
-  // Sector chips stay visible on mobile, so the Filters badge leaves them out.
-  const activeFilterCount =
-    attributes.length +
-    (inPerson ? 1 : 0) +
-    (category ? 1 : 0) +
-    activeCollabCount({ collab, offers, needs });
+  // One per chip the sidebar shows, so the badge and the chips agree.
+  const activeFilterCount = countActiveFilters(filters);
   const selectedShop = useMemo(
     () => filtered.find((s) => s.id === selectedId) ?? null,
     [filtered, selectedId],
+  );
+
+  // Shops that ship or sell online with no place to visit (see `onlineOnly`).
+  const onlineOnlyShops = useMemo(
+    () => filtered.filter((shop) => shop.onlineOnly),
+    [filtered],
+  );
+
+  /** Whether the map draws `shop`, given the online-only view. */
+  const hasPin = useCallback(
+    (shop: MapShop) =>
+      shop.location !== null &&
+      online !== "coverage" &&
+      !(online === "panel" && shop.onlineOnly),
+    [online],
   );
 
   // Storefronts sharing one pin; the card pages through them.
@@ -326,8 +343,28 @@ export function ArtisanMapExplorer({
     [attributes, updateUrl],
   );
 
-  const setInPerson = useCallback(
-    (on: boolean) => updateUrl({ visit: on ? "1" : null }),
+  const setHow = useCallback(
+    (next: HowToShop[]) => updateUrl(howUpdates(next)),
+    [updateUrl],
+  );
+
+  const setOnline = useCallback(
+    (next: OnlineView) =>
+      updateUrl({ online: next === DEFAULT_ONLINE_VIEW ? null : next }),
+    [updateUrl],
+  );
+
+  const setAreas = useCallback(
+    (on: boolean) => updateUrl({ areas: on ? "1" : null }),
+    [updateUrl],
+  );
+
+  /** "See where they ship": the ships-to map, narrowed to one shop. */
+  const showShipping = useCallback(
+    (id: string) => {
+      setSelectedId(id);
+      updateUrl({ online: "coverage", shop: id });
+    },
     [updateUrl],
   );
 
@@ -430,8 +467,9 @@ export function ArtisanMapExplorer({
     onQueryChange: setQuery,
     attributes,
     onToggleAttribute: toggleAttribute,
-    inPerson,
-    onInPersonChange: setInPerson,
+    how,
+    onHowChange: setHow,
+    howCounts,
     attributeCounts,
     sectors,
     onSectorsChange: setSectors,
@@ -447,6 +485,7 @@ export function ArtisanMapExplorer({
     selectedShopId: selectedShop?.id ?? null,
     hoveredShopId: hoveredId,
     onHoverShop: setHoveredId,
+    hasPin,
   };
 
   return (
@@ -544,6 +583,9 @@ export function ArtisanMapExplorer({
             onViewportChange={writeViewport}
             boundaryLayer={layer}
             onBoundaryLayerChange={setLayer}
+            onlineView={online}
+            serviceAreas={areas}
+            onServiceAreasChange={setAreas}
             showPopup={isDesktop}
             renderPopup={(shop) => (
               <ShopMapCard
@@ -555,6 +597,38 @@ export function ArtisanMapExplorer({
               />
             )}
           />
+
+          {/* Top-left: the online-only view switch (Phase 1 comparison) and
+              what that view adds. */}
+          <div className="pointer-events-none absolute inset-y-3 left-3 z-10 flex max-w-[calc(100%-4.5rem)] flex-col items-start gap-2">
+            <OnlineViewControl
+              value={online}
+              onChange={setOnline}
+              className="pointer-events-auto"
+            />
+            {online === "panel" && onlineOnlyShops.length > 0 && (
+              <OnlineOnlyPanel
+                shops={onlineOnlyShops}
+                isDesktop={isDesktop}
+                selectedShopId={selectedShop?.id ?? null}
+                onSelectShop={selectShop}
+                onShowShipping={showShipping}
+                className="pointer-events-auto"
+              />
+            )}
+            {online === "coverage" && selectedShop && (
+              <CoverageFocusChip
+                shop={selectedShop}
+                onShowAll={() => selectShop(null)}
+                className="pointer-events-auto"
+              />
+            )}
+            {online === "coverage" &&
+              !selectedShop &&
+              !filtered.some((s) => s.reach.shipsTo !== "NONE") && (
+                <CoverageEmptyNote className="pointer-events-auto" />
+              )}
+          </div>
 
           {/* Mobile: selected shop bottom sheet */}
           {selectedShop ? (
@@ -601,7 +675,7 @@ export function ArtisanMapExplorer({
             <DrawerHeader className="pb-2">
               <DrawerTitle>Filter artisans</DrawerTitle>
               <DrawerDescription>
-                Show storefronts, categories, artisan attributes, and
+                Choose how to shop, categories, artisan attributes, and
                 collaborators.
               </DrawerDescription>
             </DrawerHeader>
@@ -609,25 +683,13 @@ export function ArtisanMapExplorer({
               data-vaul-no-drag
               className="min-h-0 flex-1 overflow-y-auto px-2"
             >
-              <div className="flex items-center gap-3 px-2 pb-3">
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <Label htmlFor="map-visit-only" className="text-sm">
-                    Only storefronts you can visit
-                  </Label>
-                  <p
-                    id="map-visit-only-hint"
-                    className="text-muted-foreground text-xs"
-                  >
-                    Shops pinned at a public street address
-                  </p>
-                </div>
-                <Switch
-                  id="map-visit-only"
-                  aria-describedby="map-visit-only-hint"
-                  checked={inPerson}
-                  onCheckedChange={setInPerson}
-                />
-              </div>
+              <HowToShopFilter
+                selected={how}
+                onChange={setHow}
+                counts={howCounts}
+                className="px-2 pb-2"
+              />
+              <Separator className="my-2" />
               <h3 className="text-muted-foreground px-2 pt-3 pb-1 text-xs font-semibold tracking-wide uppercase">
                 Category
               </h3>
