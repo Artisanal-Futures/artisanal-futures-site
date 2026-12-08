@@ -37,7 +37,8 @@ const PRODUCT_CATEGORIES = [
 
 const PRINCIPLES = [
   "Black Owned",
-  "Female Owned",
+  // Same wording as STORE_ATTRIBUTES, so the map's attribute filter finds it.
+  "Woman Owned",
   "Community Education",
   "African American Civil Rights",
   "LGBTQ/Gender neutral",
