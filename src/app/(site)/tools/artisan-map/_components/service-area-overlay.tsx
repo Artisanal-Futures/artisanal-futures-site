@@ -15,7 +15,7 @@ const SOURCE_ID = "artisan-service-areas";
 const SELECTED_SOURCE_ID = "artisan-selected-service-area";
 
 /** Translucent enough that overlapping areas build up like a heat map. */
-const FILL_OPACITY = 0.12;
+const FILL_OPACITY = 0.08;
 const LINE_OPACITY = 0.4;
 
 const EMPTY: GeoJSON.FeatureCollection = {

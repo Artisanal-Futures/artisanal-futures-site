@@ -20,6 +20,7 @@ export const SECTOR_PALETTE = [
   { key: "green", name: "Green", light: "#32734c", dark: "#5bca9a" },
   { key: "teal", name: "Teal", light: "#078277", dark: "#05a999" },
   { key: "violet", name: "Violet", light: "#7d36ac", dark: "#8682d9" },
+  { key: "olive", name: "Olive", light: "#687d12", dark: "#a9c23f" },
 ] as const;
 
 export type SectorColorKey = (typeof SECTOR_PALETTE)[number]["key"];

@@ -4,7 +4,11 @@ import { describe, it } from "node:test";
 
 import type { MapShop } from "./types";
 
-import { circlePolygon, serviceAreaCollection } from "./service-areas";
+import {
+  circlePolygon,
+  serviceAreaBounds,
+  serviceAreaCollection,
+} from "./service-areas";
 import { mapShop } from "./test-shop";
 
 const EARTH_RADIUS_MILES = 3958.7613;
@@ -82,5 +86,21 @@ describe("serviceAreaCollection", () => {
     const vertex = feature!.geometry.coordinates[0]![0]!;
     const distance = haversineMiles([-83.05, 42.33], vertex);
     assert.ok(Math.abs(distance - 1) < 0.01, `${distance}`);
+  });
+});
+
+describe("serviceAreaBounds", () => {
+  it("is null when no shop has an area", () => {
+    assert.equal(serviceAreaBounds([withRadius("none", null)]), null);
+  });
+
+  it("covers every circle", () => {
+    const bounds = serviceAreaBounds([withRadius("a", 25)]);
+    assert.ok(bounds);
+    const [[west, south], [east, north]] = bounds;
+    // 25 miles is ~0.36 degrees of latitude.
+    assert.ok(Math.abs(north - 42.33 - 0.362) < 0.01, `${north}`);
+    assert.ok(Math.abs(42.33 - south - 0.362) < 0.01, `${south}`);
+    assert.ok(west < -83.05 && east > -83.05);
   });
 });

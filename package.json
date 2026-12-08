@@ -26,6 +26,7 @@
     "backfill-shop-slugs": "tsx --env-file=.env scripts/backfill-shop-slugs.ts",
     "backfill-shop-sectors": "tsx --env-file=.env scripts/backfill-shop-sectors.ts",
     "seed-shop-sectors": "tsx --env-file=.env scripts/seed-shop-sectors.ts",
+    "update-shop-details": "tsx --env-file=.env scripts/update-shop-details.ts",
     "docs:seed": "tsx --env-file=.env --env-file=.env.docs scripts/docs/seed-demo.ts",
     "docs:shots": "dotenv -e .env.docs -e .env -- playwright test --config playwright.config.ts"
   },

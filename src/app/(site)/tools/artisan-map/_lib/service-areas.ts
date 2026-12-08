@@ -69,3 +69,32 @@ export function serviceAreaCollection(
   }
   return { type: "FeatureCollection", features };
 }
+
+/**
+ * `[[west, south], [east, north]]` around every drawn service area, so turning
+ * the layer on can frame the zones instead of leaving the map inside one.
+ * Null when no shop has a drawable area.
+ */
+export function serviceAreaBounds(
+  shops: readonly MapShop[],
+): [[number, number], [number, number]] | null {
+  let west = Infinity;
+  let south = Infinity;
+  let east = -Infinity;
+  let north = -Infinity;
+  for (const feature of serviceAreaCollection(shops).features) {
+    for (const [lng, lat] of feature.geometry.coordinates[0] ?? []) {
+      if (lng === undefined || lat === undefined) continue;
+      west = Math.min(west, lng);
+      south = Math.min(south, lat);
+      east = Math.max(east, lng);
+      north = Math.max(north, lat);
+    }
+  }
+  return Number.isFinite(west)
+    ? [
+        [west, south],
+        [east, north],
+      ]
+    : null;
+}

@@ -95,6 +95,9 @@ const DESKTOP_QUERY = "(min-width: 768px)";
 /** Wait for the camera to settle before rewriting `lng`/`lat`/`zoom`. */
 const VIEWPORT_URL_DEBOUNCE_MS = 400;
 
+/** Map width the desktop online-only panel covers (300px card + its offset). */
+const ONLINE_PANEL_WIDTH = 310;
+
 function subscribeDesktop(cb: () => void) {
   const mql = window.matchMedia(DESKTOP_QUERY);
   mql.addEventListener("change", cb);
@@ -585,6 +588,11 @@ export function ArtisanMapExplorer({
             onBoundaryLayerChange={setLayer}
             onlineView={online}
             serviceAreas={areas}
+            rightInset={
+              online === "panel" && onlineOnlyShops.length > 0 && isDesktop
+                ? ONLINE_PANEL_WIDTH
+                : 0
+            }
             onServiceAreasChange={setAreas}
             showPopup={isDesktop}
             renderPopup={(shop) => (
@@ -598,6 +606,21 @@ export function ArtisanMapExplorer({
             )}
           />
 
+          {/* Desktop: the online-only panel runs down the right edge, beside
+              the map controls, clear of the legend at the bottom left. */}
+          {online === "panel" && onlineOnlyShops.length > 0 && isDesktop && (
+            <div className="pointer-events-none absolute inset-y-3 right-14 z-10 flex flex-col items-end">
+              <OnlineOnlyPanel
+                shops={onlineOnlyShops}
+                isDesktop
+                selectedShopId={selectedShop?.id ?? null}
+                onSelectShop={selectShop}
+                onShowShipping={showShipping}
+                className="pointer-events-auto max-h-[calc(100%-2rem)]"
+              />
+            </div>
+          )}
+
           {/* Top-left: the online-only view switch (Phase 1 comparison) and
               what that view adds. */}
           <div className="pointer-events-none absolute inset-y-3 left-3 z-10 flex max-w-[calc(100%-4.5rem)] flex-col items-start gap-2">
@@ -606,7 +629,7 @@ export function ArtisanMapExplorer({
               onChange={setOnline}
               className="pointer-events-auto"
             />
-            {online === "panel" && onlineOnlyShops.length > 0 && (
+            {online === "panel" && onlineOnlyShops.length > 0 && !isDesktop && (
               <OnlineOnlyPanel
                 shops={onlineOnlyShops}
                 isDesktop={isDesktop}
