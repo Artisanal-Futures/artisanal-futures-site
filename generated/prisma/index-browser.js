@@ -354,6 +354,9 @@ exports.Prisma.ShopScalarFieldEnum = {
   collabNeeds: 'collabNeeds',
   collabNeedTags: 'collabNeedTags',
   locationType: 'locationType',
+  sellsOnline: 'sellsOnline',
+  shipsTo: 'shipsTo',
+  serviceRadiusMiles: 'serviceRadiusMiles',
   seoTitle: 'seoTitle',
   seoDescription: 'seoDescription',
   seoImage: 'seoImage',
@@ -1048,6 +1051,14 @@ exports.ShopLocationType = exports.$Enums.ShopLocationType = {
   STOREFRONT: 'STOREFRONT',
   HOME_BASED: 'HOME_BASED',
   AREA: 'AREA'
+};
+
+exports.ShippingScope = exports.$Enums.ShippingScope = {
+  NONE: 'NONE',
+  MICHIGAN: 'MICHIGAN',
+  US: 'US',
+  US_CANADA: 'US_CANADA',
+  INTERNATIONAL: 'INTERNATIONAL'
 };
 
 exports.MemberRole = exports.$Enums.MemberRole = {

@@ -4,6 +4,10 @@ import {
   COLLABORATION_TAGS,
   COLLABORATION_TEXT_MAX,
 } from "~/lib/constants/collaboration-tags";
+import {
+  MAX_SERVICE_RADIUS_MILES,
+  SHIPPING_SCOPES,
+} from "~/lib/constants/shipping-scope";
 import { NO_SECTOR_VALUE } from "~/lib/constants/shop-sectors";
 
 import { shopSeoSchema, urlListSchema } from "./seo";
@@ -65,6 +69,20 @@ const sectorIdSchema = z.preprocess(
   z.string().nullish(),
 );
 
+/**
+ * Service radius in whole miles. A blank input → null (no radius); omitted
+ * leaves it unchanged on update.
+ */
+const serviceRadiusSchema = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+  z.coerce
+    .number({ invalid_type_error: "Enter a number of miles" })
+    .int("Use whole miles")
+    .min(1, "At least 1 mile")
+    .max(MAX_SERVICE_RADIUS_MILES, `At most ${MAX_SERVICE_RADIUS_MILES} miles`)
+    .nullish(),
+);
+
 export const shopSchema = z.object({
   name: z.string().min(1, "Shop name is required"),
   ownerName: z.string().min(1, "Owner name is required"),
@@ -84,6 +102,10 @@ export const shopSchema = z.object({
   zip: z.string().optional().nullable(),
   country: z.string().optional().nullable(),
   locationType: shopLocationTypeSchema.default("HOME_BASED"),
+  /** How customers get the work. Omitted = leave unchanged on update. */
+  sellsOnline: z.boolean().optional(),
+  shipsTo: z.enum(SHIPPING_SCOPES).optional(),
+  serviceRadiusMiles: serviceRadiusSchema,
   attributeTags: z.array(z.string()),
   /** Colors the Artisan Map pin. Omitted = leave unchanged. */
   sectorId: sectorIdSchema,

@@ -48,6 +48,13 @@ export function mapShop(overrides: Partial<MapShop> = {}): MapShop {
     categories: [],
     isNew: false,
     collab: null,
+    reach: {
+      visit: false,
+      serviceRadiusMiles: null,
+      shipsTo: "NONE",
+      sellsOnline: false,
+    },
+    onlineOnly: false,
     ...overrides,
   };
 }

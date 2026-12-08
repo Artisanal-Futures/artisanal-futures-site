@@ -1,9 +1,11 @@
 import type { BoundaryLayerId } from "./boundaries";
+import type { HowToShop, OnlineView } from "./reach";
 import type { CollaborationTag } from "~/lib/constants/collaboration-tags";
 import { MAX_CATEGORY_LENGTH } from "~/lib/search/map-listing-types";
 
 import { parseBoundaryLayer } from "./boundaries";
 import { parseCollabTags } from "./collab";
+import { parseHow, parseOnlineView, serializeHow } from "./reach";
 import { parseSectors } from "./sectors";
 
 /**
@@ -20,6 +22,7 @@ import { parseSectors } from "./sectors";
 export type MapUrlParam =
   | "q"
   | "attributes"
+  | "how"
   | "visit"
   | "sectors"
   | "collab"
@@ -30,7 +33,9 @@ export type MapUrlParam =
   | "lng"
   | "lat"
   | "zoom"
-  | "layer";
+  | "layer"
+  | "online"
+  | "areas";
 
 /** `value` sets the param, `null` (or "") removes it. */
 export type MapUrlUpdates = Partial<Record<MapUrlParam, string | null>>;
@@ -40,8 +45,11 @@ export type MapUrlState = {
   query: string;
   /** Store attributes; a shop needs any one of them. */
   attributes: string[];
-  /** "Only storefronts you can visit" (`visit=1`). */
-  inPerson: boolean;
+  /**
+   * How to shop (`how=visit,local,ships`); a shop needs any one. `[]` means
+   * all. A legacy `visit=1` link reads as `["visit"]` when `how` is absent.
+   */
+  how: HowToShop[];
   /** Selected sectors; `[]` means all. */
   sectors: string[];
   /** "Open to collaborate" only (`collab=1`). */
@@ -58,6 +66,10 @@ export type MapUrlState = {
   viewport: MapViewport | null;
   /** Detroit boundary overlay (`layer=council|neighborhoods|zip`). */
   layer: BoundaryLayerId | null;
+  /** How online-only shops are shown (`online=panel|pins|coverage`). */
+  online: OnlineView;
+  /** Service-area circles (`areas=1`). */
+  areas: boolean;
 };
 
 /** A map camera, in react-map-gl's `initialViewState` shape. */
@@ -76,12 +88,14 @@ type SearchParamsLike = Pick<URLSearchParams, "get">;
 
 /**
  * The filter params "Clear filters" resets. The selection, the camera
- * (`lng`/`lat`/`zoom`) and the boundary `layer` are deliberately not filters
- * and survive it.
+ * (`lng`/`lat`/`zoom`) and the view params (`layer`, `online`, `areas`) are
+ * deliberately not filters and survive it. The legacy `visit` is cleared
+ * along with `how`, which replaced it.
  */
 export const FILTER_PARAMS = [
   "q",
   "attributes",
+  "how",
   "visit",
   "sectors",
   "collab",
@@ -164,6 +178,13 @@ function parseCategory(raw: string | null): string | null {
   return category && category.length <= MAX_CATEGORY_LENGTH ? category : null;
 }
 
+/** `how`, or for an old link without it, `visit=1` as "Visit in person". */
+function parseHowParam(sp: SearchParamsLike): HowToShop[] {
+  const how = sp.get("how");
+  if (how !== null) return parseHow(how);
+  return sp.get("visit") === "1" ? ["visit"] : [];
+}
+
 export function parseMapUrlState(
   sp: SearchParamsLike,
   sectorSlugs: readonly string[],
@@ -172,7 +193,7 @@ export function parseMapUrlState(
   return {
     query: sp.get("q") ?? "",
     attributes: parseList(sp.get("attributes")),
-    inPerson: sp.get("visit") === "1",
+    how: parseHowParam(sp),
     sectors: parseSectors(sp.get("sectors"), sectorSlugs),
     collab: sp.get("collab") === "1",
     offers: parseCollabTags(sp.get("offers")),
@@ -181,7 +202,17 @@ export function parseMapUrlState(
     shop: shop?.trim() ? shop : null,
     viewport: parseViewport(sp),
     layer: parseBoundaryLayer(sp.get("layer")),
+    online: parseOnlineView(sp.get("online")),
+    areas: sp.get("areas") === "1",
   };
+}
+
+/**
+ * Updates that write a how-to-shop selection. Always drops the legacy
+ * `visit`, so it can't come back once `how` is removed.
+ */
+export function howUpdates(how: readonly HowToShop[]): MapUrlUpdates {
+  return { how: serializeHow(how), visit: null };
 }
 
 /** Updates that remove every filter param (see `FILTER_PARAMS`). */

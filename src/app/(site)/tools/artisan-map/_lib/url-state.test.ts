@@ -6,6 +6,7 @@ import { TEST_SLUGS } from "./test-shop";
 import {
   applyUrlUpdates,
   clearFilterUpdates,
+  howUpdates,
   parseList,
   parseMapUrlState,
   parseViewport,
@@ -17,7 +18,7 @@ describe("parseMapUrlState", () => {
     assert.deepEqual(parseMapUrlState(new URLSearchParams(), TEST_SLUGS), {
       query: "",
       attributes: [],
-      inPerson: false,
+      how: [],
       sectors: [],
       collab: false,
       offers: [],
@@ -26,22 +27,25 @@ describe("parseMapUrlState", () => {
       shop: null,
       viewport: null,
       layer: null,
+      online: "pins",
+      areas: false,
     });
   });
 
   it("reads every param", () => {
     const state = parseMapUrlState(
       new URLSearchParams(
-        "q=pottery&attributes=Black+Owned,Woman+Owned&visit=1&sectors=food-land,bogus" +
+        "q=pottery&attributes=Black+Owned,Woman+Owned&how=ships,visit&sectors=food-land,bogus" +
           "&collab=1&offers=storage-space,local-delivery,nope&needs=referrals" +
-          "&category=Candles&shop=abc&lng=-83.05&lat=42.35&zoom=12&layer=neighborhoods",
+          "&category=Candles&shop=abc&lng=-83.05&lat=42.35&zoom=12&layer=neighborhoods" +
+          "&online=coverage&areas=1",
       ),
       TEST_SLUGS,
     );
     assert.deepEqual(state, {
       query: "pottery",
       attributes: ["Black Owned", "Woman Owned"],
-      inPerson: true,
+      how: ["visit", "ships"],
       sectors: ["food-land"],
       collab: true,
       offers: ["Local delivery", "Storage space"],
@@ -50,14 +54,54 @@ describe("parseMapUrlState", () => {
       shop: "abc",
       viewport: { longitude: -83.05, latitude: 42.35, zoom: 12 },
       layer: "neighborhoods",
+      online: "coverage",
+      areas: true,
     });
   });
+});
 
-  it("only treats visit=1 as on", () => {
+describe("how", () => {
+  const how = (qs: string) =>
+    parseMapUrlState(new URLSearchParams(qs), TEST_SLUGS).how;
+
+  it("keeps known values, de-duplicated, in display order", () => {
+    assert.deepEqual(how("how=ships,bogus,local,ships"), ["local", "ships"]);
+    assert.deepEqual(how("how="), []);
+  });
+
+  it("reads a legacy visit=1 link as Visit in person", () => {
+    assert.deepEqual(how("visit=1"), ["visit"]);
+    assert.deepEqual(how("visit=true"), []);
+  });
+
+  it("prefers how over a legacy visit", () => {
+    assert.deepEqual(how("visit=1&how=ships"), ["ships"]);
+    assert.deepEqual(how("visit=1&how="), []);
+  });
+
+  it("writes how and drops the legacy visit", () => {
     assert.equal(
-      parseMapUrlState(new URLSearchParams("visit=true"), TEST_SLUGS).inPerson,
-      false,
+      applyUrlUpdates("visit=1&q=x", howUpdates(["ships", "visit"])),
+      "q=x&how=visit%2Cships",
     );
+    assert.equal(applyUrlUpdates("how=local&visit=1", howUpdates([])), "");
+  });
+});
+
+describe("view params", () => {
+  const parse = (qs: string) =>
+    parseMapUrlState(new URLSearchParams(qs), TEST_SLUGS);
+
+  it("defaults online to pins for unknown values", () => {
+    assert.equal(parse("online=panel").online, "panel");
+    assert.equal(parse("online=pins").online, "pins");
+    assert.equal(parse("online=PANEL").online, "pins");
+    assert.equal(parse("online=").online, "pins");
+  });
+
+  it("only treats areas=1 as on", () => {
+    assert.equal(parse("areas=1").areas, true);
+    assert.equal(parse("areas=true").areas, false);
   });
 });
 
@@ -193,15 +237,15 @@ describe("applyUrlUpdates", () => {
 });
 
 describe("clearFilterUpdates", () => {
-  it("removes every filter but keeps the selection, camera, layer and unknown params", () => {
+  it("removes every filter but keeps the selection, camera, views and unknown params", () => {
     assert.equal(
       applyUrlUpdates(
-        "q=x&attributes=a&visit=1&sectors=food-land&collab=1&offers=referrals" +
+        "q=x&attributes=a&how=ships&visit=1&sectors=food-land&collab=1&offers=referrals" +
           "&needs=storage-space&category=Candles&shop=abc&lng=-83.05&lat=42.35&zoom=12" +
-          "&layer=zip&other=1",
+          "&layer=zip&online=panel&areas=1&other=1",
         clearFilterUpdates(),
       ),
-      "shop=abc&lng=-83.05&lat=42.35&zoom=12&layer=zip&other=1",
+      "shop=abc&lng=-83.05&lat=42.35&zoom=12&layer=zip&online=panel&areas=1&other=1",
     );
   });
 });

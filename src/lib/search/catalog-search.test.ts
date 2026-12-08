@@ -4,7 +4,12 @@ import { describe, it } from "node:test";
 
 import type { SearchableRow } from "./catalog-search";
 
-import { scoreCatalog, scoreFuzzy, searchCatalog } from "./catalog-search";
+import {
+  scoreCatalog,
+  scoreFuzzy,
+  searchCatalog,
+  singularForms,
+} from "./catalog-search";
 
 const row = (overrides: Partial<SearchableRow> = {}): SearchableRow => ({
   id: "row",
@@ -134,5 +139,70 @@ describe("scoreFuzzy", () => {
 
   it("matches nothing when no token is usable", () => {
     assert.deepEqual(scoreFuzzy([row()], "a b"), []);
+  });
+});
+
+describe("singularForms", () => {
+  it("strips common English plural endings", () => {
+    assert.deepEqual(singularForms("baskets"), ["basket"]);
+    assert.deepEqual(singularForms("boxes"), ["box"]);
+    assert.deepEqual(singularForms("glasses"), ["glass"]);
+    assert.deepEqual(singularForms("raspberries"), ["raspberry"]);
+    assert.deepEqual(singularForms("shoes"), ["shoe"]);
+  });
+
+  it("leaves short words and false plurals alone", () => {
+    assert.deepEqual(singularForms("bus"), []);
+    assert.deepEqual(singularForms("dress"), []);
+    assert.deepEqual(singularForms("citrus"), []);
+    assert.deepEqual(singularForms("basket"), []);
+  });
+});
+
+describe("plural queries and partial words", () => {
+  const candidates = [
+    row({ id: "basket", name: "Woven Basket", shopId: "dabls" }),
+    row({ id: "ball", name: "Basketball Long Sleeve", shopId: "mode" }),
+    row({ id: "lamp", name: "Lamp" }),
+  ];
+
+  it("finds singular listings from a plural query", () => {
+    assert.deepEqual(
+      ids(scoreCatalog(candidates, "baskets").map((entry) => entry.row)),
+      ["basket"],
+    );
+    assert.equal(searchCatalog(candidates, "baskets").isFuzzy, false);
+  });
+
+  it("ranks the whole word above a longer word that starts with it", () => {
+    assert.deepEqual(
+      ids(scoreCatalog(candidates, "basket").map((entry) => entry.row)),
+      ["basket", "ball"],
+    );
+  });
+
+  it("still finds the longer word for a half-typed query", () => {
+    assert.deepEqual(
+      ids(scoreCatalog(candidates, "basketb").map((entry) => entry.row)),
+      ["ball"],
+    );
+  });
+
+  it("gives the name-prefix bonus in full only at a word boundary", () => {
+    const [kit, ball] = scoreCatalog(
+      [
+        row({ id: "kit", name: "Basket Weaving Kit" }),
+        row({ id: "ball", name: "Basketball Shorts" }),
+      ],
+      "basket",
+    );
+    assert.equal(kit?.row.id, "kit");
+    assert.ok((kit?.score ?? 0) > (ball?.score ?? 0));
+  });
+
+  it("treats a plural ending in the listing as the same word", () => {
+    const [mugs] = scoreCatalog([row({ name: "Mugs" })], "mug");
+    const [mug] = scoreCatalog([row({ name: "Mug Set" })], "mug");
+    assert.equal(mugs?.score, mug?.score);
   });
 });

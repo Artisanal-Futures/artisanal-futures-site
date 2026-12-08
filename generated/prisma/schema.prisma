@@ -427,6 +427,18 @@ model Shop {
   /// private and pins the general area; AREA only ever stores a locality.
   locationType ShopLocationType @default(HOME_BASED)
 
+  // How customers get the shop's work, independent of `locationType` (a
+  // storefront can also ship). A shop that sells online or ships, isn't a
+  // storefront and has no service radius is "online-only" on the map.
+
+  /// Sells through its own site or a marketplace.
+  sellsOnline        Boolean       @default(false)
+  /// Farthest it ships physical goods. NONE = doesn't ship.
+  shipsTo            ShippingScope @default(NONE)
+  /// Travels to customers (or serves them) within this many miles of its
+  /// location. Drawn on the map around the jittered pin, never the address.
+  serviceRadiusMiles Int?
+
   /// Admin-only search/share overrides. Blank = derived from the profile.
   seoTitle       String?
   seoDescription String?
@@ -489,6 +501,16 @@ enum ShopLocationType {
   STOREFRONT
   HOME_BASED
   AREA
+}
+
+/// How far a shop ships (`Shop.shipsTo`). Each scope includes the ones before
+/// it: US covers Michigan, INTERNATIONAL covers everything.
+enum ShippingScope {
+  NONE
+  MICHIGAN
+  US
+  US_CANADA
+  INTERNATIONAL
 }
 
 /// Admin-only private contact for the artisan behind a shop. Kept in its own

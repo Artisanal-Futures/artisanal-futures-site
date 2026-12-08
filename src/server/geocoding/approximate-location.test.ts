@@ -6,6 +6,7 @@ import {
   blankToNull,
   formatLocality,
   offsetLocation,
+  toMapReach,
 } from "./approximate-location";
 
 function haversineKm(
@@ -91,5 +92,64 @@ describe("offsetLocation", () => {
     const p = offsetLocation("shop_1", 42.331234567, -83.041234567);
     assert.equal(p.lat, Math.round(p.lat * 1e5) / 1e5);
     assert.equal(p.lng, Math.round(p.lng * 1e5) / 1e5);
+  });
+});
+
+describe("toMapReach", () => {
+  const base = {
+    locationType: "HOME_BASED",
+    sellsOnline: false,
+    shipsTo: "NONE",
+    serviceRadiusMiles: null,
+  };
+
+  it("marks a storefront as visitable and never online-only", () => {
+    const { reach, onlineOnly } = toMapReach({
+      ...base,
+      locationType: "STOREFRONT",
+      shipsTo: "US",
+    });
+    assert.deepEqual(reach, {
+      visit: true,
+      serviceRadiusMiles: null,
+      shipsTo: "US",
+      sellsOnline: false,
+    });
+    assert.equal(onlineOnly, false);
+  });
+
+  it("is online-only when a home-based shop ships or sells online", () => {
+    assert.equal(toMapReach({ ...base, shipsTo: "MICHIGAN" }).onlineOnly, true);
+    assert.equal(toMapReach({ ...base, sellsOnline: true }).onlineOnly, true);
+    assert.equal(
+      toMapReach({ ...base, locationType: "AREA", sellsOnline: true })
+        .onlineOnly,
+      true,
+    );
+  });
+
+  it("is not online-only with a service radius", () => {
+    const result = toMapReach({
+      ...base,
+      sellsOnline: true,
+      serviceRadiusMiles: 25,
+    });
+    assert.equal(result.onlineOnly, false);
+    assert.equal(result.reach.serviceRadiusMiles, 25);
+  });
+
+  it("is not online-only when it neither ships nor sells online", () => {
+    assert.equal(toMapReach(base).onlineOnly, false);
+  });
+
+  it("drops a non-positive radius and an unknown scope", () => {
+    const { reach, onlineOnly } = toMapReach({
+      ...base,
+      shipsTo: "MARS",
+      serviceRadiusMiles: 0,
+    });
+    assert.equal(reach.serviceRadiusMiles, null);
+    assert.equal(reach.shipsTo, "NONE");
+    assert.equal(onlineOnly, false);
   });
 });

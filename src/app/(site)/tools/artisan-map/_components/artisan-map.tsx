@@ -40,6 +40,7 @@ import MapGL, {
 import { toast } from "sonner";
 
 import type { BoundaryLayerId, LngLatBoundsTuple } from "../_lib/boundaries";
+import type { OnlineView } from "../_lib/reach";
 import type { MapShop } from "../_lib/types";
 import type { MapViewport } from "../_lib/url-state";
 import type { MapTheme } from "./map-style";
@@ -50,7 +51,10 @@ import { Skeleton } from "~/components/ui/skeleton";
 
 import { DETROIT_BOUNDS, isOffDetroit } from "../_lib/boundaries";
 import { groupCoLocatedShops } from "../_lib/co-located";
+import { COVERAGE_BOUNDS } from "../_lib/coverage";
+import { DEFAULT_ONLINE_VIEW } from "../_lib/reach";
 import { BoundaryOverlay, useBoundaryData } from "./boundary-overlay";
+import { CoverageOverlay } from "./coverage-overlay";
 import { MapLayersControl } from "./map-layers-control";
 import { MapLegend } from "./map-legend";
 import { useMapSectors } from "./map-sectors-context";
@@ -62,12 +66,15 @@ import {
   useMapTheme,
 } from "./map-style";
 import {
+  createParcelImage,
   createPinImage,
+  PARCEL_IMAGE_ID,
   PIN_IMAGE_ID,
   PIN_PIXEL_RATIO,
   PIN_TIP_INSET,
   PIN_VISUAL_HEIGHT,
 } from "./pin-image";
+import { ServiceAreaOverlay } from "./service-area-overlay";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -82,11 +89,18 @@ const MAPLIBRE_WORKER_URL = new URL(
   import.meta.url,
 ).toString();
 
-export const US_CENTER = { longitude: -98.5, latitude: 39.8 } as const;
-export const US_ZOOM = 3.5;
+/** Home view: most shops are in or near Detroit, so the map never opens on the whole US. */
+const HOME_VIEW = {
+  longitude: (DETROIT_BOUNDS[0][0] + DETROIT_BOUNDS[1][0]) / 2,
+  latitude: (DETROIT_BOUNDS[0][1] + DETROIT_BOUNDS[1][1]) / 2,
+  zoom: 10,
+} as const;
 
 const SOURCE_ID = "artisan-shops";
+/** Online-only shops (the "Map icon" view): parcels, never clustered. */
+const ONLINE_SOURCE_ID = "artisan-online-shops";
 const SELECTED_SOURCE_ID = "artisan-selected-shop";
+const ONLINE_PIN_LAYER_ID = "artisan-online-pins";
 const AREA_RING_LAYER_ID = "artisan-area-rings";
 const CLUSTER_LAYER_ID = "artisan-clusters";
 const CLUSTER_COUNT_LAYER_ID = "artisan-cluster-count";
@@ -102,10 +116,15 @@ const SELECTED_BADGE_COUNT_LAYER_ID = "artisan-selected-badge-count";
 
 const INTERACTIVE_LAYER_IDS = [
   SELECTED_PIN_LAYER_ID,
+  ONLINE_PIN_LAYER_ID,
   PIN_LAYER_ID,
   CLUSTER_LAYER_ID,
 ];
-const PIN_LAYERS = new Set([PIN_LAYER_ID, SELECTED_PIN_LAYER_ID]);
+const PIN_LAYERS = new Set([
+  PIN_LAYER_ID,
+  ONLINE_PIN_LAYER_ID,
+  SELECTED_PIN_LAYER_ID,
+]);
 
 const SELECTED_PIN_SCALE = 1.3;
 
@@ -144,6 +163,8 @@ const FIT_PADDING = 60;
 const FIT_MAX_ZOOM = 10;
 const SELECT_MIN_ZOOM = 11;
 const NEAR_ME_ZOOM = 9;
+/** Room for the top-left view switch when framing the ships-to map. */
+const COVERAGE_PADDING = { top: 72, right: 56, bottom: 24, left: 24 };
 
 /** Popup offset per anchor so it clears the (enlarged) selected pin. */
 const PIN_TOP = Math.round(PIN_VISUAL_HEIGHT * SELECTED_PIN_SCALE) + 6;
@@ -158,6 +179,19 @@ const POPUP_OFFSET: NonNullable<PopupProps["offset"]> = {
   "bottom-right": [-8, -PIN_TOP + 6],
   left: [18, -PIN_MID],
   right: [-18, -PIN_MID],
+};
+/** A selected parcel is centred on its point, so the popup clears it all round. */
+const PARCEL_CLEAR = Math.round(12 * SELECTED_PIN_SCALE) + 6;
+const PARCEL_POPUP_OFFSET: NonNullable<PopupProps["offset"]> = {
+  center: [0, 0],
+  top: [0, PARCEL_CLEAR],
+  "top-left": [8, PARCEL_CLEAR - 4],
+  "top-right": [-8, PARCEL_CLEAR - 4],
+  bottom: [0, -PARCEL_CLEAR],
+  "bottom-left": [8, -PARCEL_CLEAR + 4],
+  "bottom-right": [-8, -PARCEL_CLEAR + 4],
+  left: [PARCEL_CLEAR + 4, 0],
+  right: [-PARCEL_CLEAR - 4, 0],
 };
 
 // ---------------------------------------------------------------------------
@@ -192,6 +226,16 @@ export type ArtisanMapProps = {
   boundaryLayer?: BoundaryLayerId | null;
   /** Shows the Layers control when provided. */
   onBoundaryLayerChange?: (layer: BoundaryLayerId | null) => void;
+  /**
+   * How online-only shops show: parcels on the map ("pins"), off the map
+   * ("panel", listed elsewhere), or the ships-to map ("coverage"), which
+   * replaces the pins with shaded regions.
+   */
+  onlineView?: OnlineView;
+  /** Draw every shop's service-area circle. */
+  serviceAreas?: boolean;
+  /** Adds the "Service areas" checkbox to the Layers control. */
+  onServiceAreasChange?: (on: boolean) => void;
   className?: string;
 };
 
@@ -207,6 +251,8 @@ type ShopFeatureProps = {
   sector: MapShop["sector"];
   /** Shops sharing this pin (1 unless co-located storefronts). */
   count: number;
+  /** Drawn as a parcel (general area) rather than a pin. */
+  onlineOnly: boolean;
 };
 
 /** One map pin: the group's first shop plus how many shops share it. */
@@ -258,18 +304,23 @@ function toFeatureCollection(
         precision: first.precision,
         sector: first.sector,
         count,
+        onlineOnly: first.onlineOnly,
       },
     })),
   };
 }
 
+const PIN_IMAGES = {
+  [PIN_IMAGE_ID]: createPinImage,
+  [PARCEL_IMAGE_ID]: createParcelImage,
+} as const;
+
 function registerPinImage(map: MaplibreMap) {
   try {
-    if (!map.hasImage(PIN_IMAGE_ID)) {
-      map.addImage(PIN_IMAGE_ID, createPinImage(), {
-        sdf: true,
-        pixelRatio: PIN_PIXEL_RATIO,
-      });
+    for (const [id, create] of Object.entries(PIN_IMAGES)) {
+      if (!map.hasImage(id)) {
+        map.addImage(id, create(), { sdf: true, pixelRatio: PIN_PIXEL_RATIO });
+      }
     }
   } catch {
     // Style not ready yet; `style.load` / `styleimagemissing` will retry.
@@ -277,8 +328,9 @@ function registerPinImage(map: MaplibreMap) {
 }
 
 /**
- * Registers the SDF pin image as early as possible and re-registers it if a
- * style swap drops it. Rendered as the first child of <Map>.
+ * Registers the SDF pin and parcel images as early as possible and
+ * re-registers them if a style swap drops them. Rendered as the first child
+ * of <Map>.
  */
 function PinImageRegistrar() {
   const { current } = useMap();
@@ -286,7 +338,7 @@ function PinImageRegistrar() {
     const map = current?.getMap();
     if (!map) return;
     const onMissing = (e: MapStyleImageMissingEvent) => {
-      if (e.id === PIN_IMAGE_ID) registerPinImage(map);
+      if (e.id in PIN_IMAGES) registerPinImage(map);
     };
     const onStyleLoad = () => registerPinImage(map);
     registerPinImage(map);
@@ -308,6 +360,8 @@ function buildLayers(
   theme: MapTheme,
   selectedGroupId: string | null,
   sectors: readonly DisplaySector[],
+  /** Hide every shop layer (the ships-to map replaces them). */
+  hidden: boolean,
 ) {
   const colors = MAP_BRAND_COLORS[theme];
   const sectorColor = sectorColorExpr(theme, sectors);
@@ -319,6 +373,12 @@ function buildLayers(
   ];
 
   const isShared: FilterSpecification = [">", ["get", "count"], 1];
+  const isOnline: ExpressionSpecification = [
+    "boolean",
+    ["get", "onlineOnly"],
+    false,
+  ];
+  const isPin: FilterSpecification = ["!", isOnline];
 
   const pinLayout: SymbolLayerSpecification["layout"] = {
     "icon-image": PIN_IMAGE_ID,
@@ -354,6 +414,8 @@ function buildLayers(
       "all",
       ["!", ["has", "point_count"]],
       ["==", ["get", "precision"], "approximate"],
+      // A parcel marks a general area already; no ring that reads as a place.
+      isPin,
     ],
     paint: {
       "circle-radius": [
@@ -434,27 +496,44 @@ function buildLayers(
     paint: shadowPaint,
   };
 
+  const pinPaint: SymbolLayerSpecification["paint"] = {
+    "icon-color": sectorColor,
+    "icon-halo-color": ["case", isHighlighted, colors.ink, colors.pinStroke],
+    "icon-halo-width": [
+      "case",
+      isHighlighted,
+      PIN_HOVER_HALO_WIDTH,
+      PIN_HALO_WIDTH,
+    ],
+  };
+
   const pins: LayerProps = {
     id: PIN_LAYER_ID,
     type: "symbol",
     filter: notSelected,
     layout: pinLayout,
-    paint: {
-      "icon-color": sectorColor,
-      "icon-halo-color": ["case", isHighlighted, colors.ink, colors.pinStroke],
-      "icon-halo-width": [
-        "case",
-        isHighlighted,
-        PIN_HOVER_HALO_WIDTH,
-        PIN_HALO_WIDTH,
-      ],
+    paint: pinPaint,
+  };
+
+  // Online-only shops: a parcel at the shop's (approximate) home area.
+  const onlinePins: LayerProps = {
+    id: ONLINE_PIN_LAYER_ID,
+    type: "symbol",
+    filter: ["!=", ["get", "groupId"], selectedGroupId ?? ""],
+    layout: {
+      "icon-image": PARCEL_IMAGE_ID,
+      "icon-anchor": "center",
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
     },
+    paint: pinPaint,
   };
 
   // Ink ring on the ground around the selected pin's tip.
   const selectedRing: LayerProps = {
     id: SELECTED_RING_LAYER_ID,
     type: "circle",
+    filter: isPin,
     paint: {
       "circle-radius": SELECTED_RING_RADIUS,
       "circle-color": colors.ink,
@@ -468,13 +547,26 @@ function buildLayers(
   const selectedShadow: LayerProps = {
     id: SELECTED_SHADOW_LAYER_ID,
     type: "circle",
+    filter: isPin,
     paint: { ...shadowPaint, "circle-radius": 6, "circle-opacity": 0.32 },
   };
 
+  // A parcel when the selected shop is online-only, else the pin.
   const selectedPin: LayerProps = {
     id: SELECTED_PIN_LAYER_ID,
     type: "symbol",
-    layout: { ...pinLayout, "icon-size": SELECTED_PIN_SCALE },
+    layout: {
+      ...pinLayout,
+      "icon-image": ["case", isOnline, PARCEL_IMAGE_ID, PIN_IMAGE_ID],
+      "icon-anchor": ["case", isOnline, "center", "bottom"],
+      "icon-offset": [
+        "case",
+        isOnline,
+        ["literal", [0, 0]],
+        ["literal", [0, PIN_TIP_INSET]],
+      ],
+      "icon-size": SELECTED_PIN_SCALE,
+    },
     paint: {
       "icon-color": sectorColor,
       "icon-halo-color": colors.ink,
@@ -538,7 +630,7 @@ function buildLayers(
     ...badgeText(SELECTED_PIN_SCALE),
   };
 
-  return {
+  const layers = {
     areaRing,
     cluster,
     clusterCount,
@@ -546,12 +638,21 @@ function buildLayers(
     pins,
     pinBadge,
     pinBadgeCount,
+    onlinePins,
     selectedRing,
     selectedShadow,
     selectedPin,
     selectedBadge,
     selectedBadgeCount,
   };
+  if (hidden) {
+    for (const layer of Object.values(layers) as {
+      layout?: Record<string, unknown>;
+    }[]) {
+      layer.layout = { ...layer.layout, visibility: "none" };
+    }
+  }
+  return layers;
 }
 
 // ---------------------------------------------------------------------------
@@ -571,8 +672,12 @@ export default function ArtisanMap({
   onViewportChange,
   boundaryLayer = null,
   onBoundaryLayerChange,
+  onlineView = DEFAULT_ONLINE_VIEW,
+  serviceAreas = false,
+  onServiceAreasChange,
   className,
 }: ArtisanMapProps) {
+  const coverage = onlineView === "coverage";
   const mapStyle = useArtisanMapStyle();
   const theme = useMapTheme();
   const colors = MAP_BRAND_COLORS[theme];
@@ -597,7 +702,10 @@ export default function ArtisanMap({
   const onViewportRef = useRef(onViewportChange);
   const onBoundaryLayerRef = useRef(onBoundaryLayerChange);
   const selectedIdRef = useRef(selectedShopId);
+  /** Ships-to map on: shop layers are hidden and the camera is its own. */
+  const coverageRef = useRef(coverage);
   useEffect(() => {
+    coverageRef.current = coverage;
     onSelectRef.current = onSelectShop;
     onHoverRef.current = onHoverShop;
     onUserLocationRef.current = onUserLocationChange;
@@ -613,24 +721,38 @@ export default function ArtisanMap({
   /** A shared camera wins over flying to the shared selection, once. */
   const skipFirstFlyRef = useRef(openingViewport !== null);
 
-  const located = useMemo(() => shops.filter(isLocated), [shops]);
+  // The side-panel view lists online-only shops instead of drawing them.
+  const mapShops = useMemo(
+    () => (onlineView === "panel" ? shops.filter((s) => !s.onlineOnly) : shops),
+    [shops, onlineView],
+  );
+  const located = useMemo(() => mapShops.filter(isLocated), [mapShops]);
+  const pinShops = useMemo(
+    () => located.filter((s) => !s.onlineOnly),
+    [located],
+  );
+  const onlineShops = useMemo(
+    () => located.filter((s) => s.onlineOnly),
+    [located],
+  );
   const shopById = useMemo(() => {
     const m = new Map<string, LocatedShop>();
     for (const s of located) m.set(s.id, s);
     return m;
   }, [located]);
   // Shops sharing a storefront collapse into one pin (see `co-located.ts`).
+  // Online-only shops are parcels in their own source, never in a group.
   const groups = useMemo(() => {
-    const byShopId = groupCoLocatedShops(located);
+    const byShopId = groupCoLocatedShops(pinShops);
     const pins: PinGroup[] = [];
-    for (const shop of located) {
+    for (const shop of pinShops) {
       const group = byShopId.get(shop.id);
       if (group?.[0] === shop) {
         pins.push({ first: shop, count: group.length });
       }
     }
     return { byShopId, pins };
-  }, [located]);
+  }, [pinShops]);
   const groupsRef = useRef(groups.byShopId);
   useEffect(() => {
     groupsRef.current = groups.byShopId;
@@ -641,13 +763,21 @@ export default function ArtisanMap({
     return m;
   }, [groups]);
   const geojson = useMemo(() => toFeatureCollection(groups.pins), [groups]);
+  const onlineGeojson = useMemo(
+    () =>
+      toFeatureCollection(onlineShops.map((first) => ({ first, count: 1 }))),
+    [onlineShops],
+  );
+  // From the results, not what this view draws, so switching between the
+  // online views doesn't refit the camera.
   const idsKey = useMemo(
     () =>
-      located
+      shops
+        .filter(isLocated)
         .map((s) => s.id)
         .sort()
         .join("|"),
-    [located],
+    [shops],
   );
 
   const selectedShop = selectedShopId
@@ -655,25 +785,36 @@ export default function ArtisanMap({
     : null;
   // The selected shop is drawn (and its popup anchored) at its group's pin,
   // so cycling through co-located shops never moves either.
+  // An online-only parcel is never grouped: it stands alone.
   const selectedGroup = selectedShop
     ? (groups.byShopId.get(selectedShop.id) ?? null)
     : null;
-  const selectedPinShop =
-    (selectedGroup?.[0] as LocatedShop | undefined) ?? null;
+  const selectedPinShop = selectedShop
+    ? ((selectedGroup?.[0] as LocatedShop | undefined) ?? selectedShop)
+    : null;
   const selectedGroupId = selectedPinShop?.id ?? null;
+  const selectedGroupSize = selectedGroup?.length ?? 1;
   const selectedGeojson = useMemo(
     () =>
       toFeatureCollection(
-        selectedPinShop && selectedGroup
-          ? [{ first: selectedPinShop, count: selectedGroup.length }]
+        selectedPinShop
+          ? [{ first: selectedPinShop, count: selectedGroupSize }]
           : [],
       ),
-    [selectedPinShop, selectedGroup],
+    [selectedPinShop, selectedGroupSize],
   );
 
   const layers = useMemo(
-    () => buildLayers(theme, selectedGroupId, sectors),
-    [theme, selectedGroupId, sectors],
+    () => buildLayers(theme, selectedGroupId, sectors, coverage),
+    [theme, selectedGroupId, sectors, coverage],
+  );
+  // The ships-to map narrows to the selected shop, located or not.
+  const coverageShop = useMemo(
+    () =>
+      coverage && selectedShopId
+        ? (shops.find((s) => s.id === selectedShopId) ?? null)
+        : null,
+    [coverage, selectedShopId, shops],
   );
 
   const duration = useCallback(
@@ -686,22 +827,21 @@ export default function ArtisanMap({
   const syncFeatureState = useCallback(() => {
     const map = mapRef.current?.getMap();
     if (!map?.getSource(SOURCE_ID)) return;
-    map.removeFeatureState({ source: SOURCE_ID });
+    // Online-only parcels live in their own source, keyed by shop id.
+    const sources = [SOURCE_ID, ONLINE_SOURCE_ID].filter(
+      (id) => !!map.getSource(id),
+    );
+    for (const source of sources) map.removeFeatureState({ source });
     // Feature ids are group ids; any member shop maps to its group's pin.
     const toGroupId = (shopId: string) => groupIdByShopId.get(shopId) ?? shopId;
-    if (selectedShopId) {
-      map.setFeatureState(
-        { source: SOURCE_ID, id: toGroupId(selectedShopId) },
-        { selected: true },
-      );
-    }
-    for (const shopId of new Set([hoveredShopId, localHoverId])) {
-      if (shopId) {
-        map.setFeatureState(
-          { source: SOURCE_ID, id: toGroupId(shopId) },
-          { hover: true },
-        );
+    const setState = (shopId: string, state: Record<string, boolean>) => {
+      for (const source of sources) {
+        map.setFeatureState({ source, id: toGroupId(shopId) }, state);
       }
+    };
+    if (selectedShopId) setState(selectedShopId, { selected: true });
+    for (const shopId of new Set([hoveredShopId, localHoverId])) {
+      if (shopId) setState(shopId, { hover: true });
     }
   }, [selectedShopId, hoveredShopId, localHoverId, groupIdByShopId]);
 
@@ -709,7 +849,7 @@ export default function ArtisanMap({
   useEffect(() => {
     syncRef.current = syncFeatureState;
     if (mapReady) syncFeatureState();
-  }, [syncFeatureState, mapReady, geojson, mapStyle]);
+  }, [syncFeatureState, mapReady, geojson, onlineGeojson, mapStyle]);
 
   // Re-apply after the source is (re)created, e.g. following a theme swap.
   useEffect(() => {
@@ -720,7 +860,10 @@ export default function ArtisanMap({
       sourceId?: string;
       sourceDataType?: string;
     }) => {
-      if (e.sourceId === SOURCE_ID && e.sourceDataType === "metadata") {
+      if (
+        (e.sourceId === SOURCE_ID || e.sourceId === ONLINE_SOURCE_ID) &&
+        e.sourceDataType === "metadata"
+      ) {
         syncRef.current();
       }
     };
@@ -730,11 +873,48 @@ export default function ArtisanMap({
     };
   }, [mapReady]);
 
-  // --- Camera: fit to the visible set of shops ------------------------------
+  // --- Camera: the ships-to map --------------------------------------------
 
+  /** The shops the camera last framed; null before the first fit. */
   const fittedKeyRef = useRef<string | null>(null);
+  /** The camera from before the ships-to map, put back on leaving it. */
+  const savedCameraRef = useRef<{
+    center: [number, number];
+    zoom: number;
+  } | null>(null);
+  const coverageShownRef = useRef(false);
+
+  // Declared before the fit and fly effects, which run after it in the same
+  // commit: on leaving, the restored camera must win over both.
   useEffect(() => {
     if (!mapReady) return;
+    const map = mapRef.current;
+    if (!map) return;
+    if (coverage && !coverageShownRef.current) {
+      coverageShownRef.current = true;
+      const center = map.getCenter();
+      savedCameraRef.current = {
+        center: [center.lng, center.lat],
+        zoom: map.getZoom(),
+      };
+      map.fitBounds(COVERAGE_BOUNDS, {
+        padding: COVERAGE_PADDING,
+        duration: duration(800),
+      });
+    } else if (!coverage && coverageShownRef.current) {
+      coverageShownRef.current = false;
+      const saved = savedCameraRef.current;
+      savedCameraRef.current = null;
+      // Results that changed meanwhile don't refit over the restored camera.
+      fittedKeyRef.current = idsKey;
+      if (saved) map.flyTo({ ...saved, duration: duration(800) });
+    }
+  }, [coverage, mapReady, duration, idsKey]);
+
+  // --- Camera: fit to the visible set of shops ------------------------------
+
+  useEffect(() => {
+    if (!mapReady || coverage) return;
     const map = mapRef.current;
     if (!map) return;
     if (fittedKeyRef.current === idsKey) return;
@@ -745,17 +925,19 @@ export default function ArtisanMap({
 
     const fit = () => {
       const animate = isFirstFit ? 0 : duration(800);
+      // No pins to frame (e.g. the results are all online-only or not yet
+      // geocoded): land on Detroit the first time, and otherwise keep the
+      // camera where the user left it instead of zooming out to the US.
       if (located.length === 0) {
-        map.jumpTo({
-          center: [US_CENTER.longitude, US_CENTER.latitude],
-          zoom: US_ZOOM,
-        });
+        if (isFirstFit) {
+          map.fitBounds(DETROIT_BOUNDS, { padding: FIT_PADDING, duration: 0 });
+        }
         return;
       }
       // One pin (possibly several co-located shops): zero-area bounds would
       // make fitBounds compute a NaN camera, so centre on it instead.
-      if (groups.pins.length === 1) {
-        const only = groups.pins[0]!.first;
+      if (groups.pins.length + onlineShops.length === 1) {
+        const only = groups.pins[0]?.first ?? onlineShops[0]!;
         map.flyTo({
           center: [only.location.lng, only.location.lat],
           zoom: FIT_MAX_ZOOM,
@@ -790,11 +972,21 @@ export default function ArtisanMap({
     } finally {
       silentMoveRef.current = false;
     }
-  }, [idsKey, located, groups, mapReady, duration, openingViewport]);
+  }, [
+    idsKey,
+    located,
+    groups,
+    onlineShops,
+    mapReady,
+    duration,
+    openingViewport,
+    coverage,
+  ]);
 
   // --- Camera: fly to the selected shop ------------------------------------
 
-  const popupVisible = showPopup && !!renderPopup && !!selectedShop;
+  const popupVisible =
+    showPopup && !!renderPopup && !!selectedShop && !coverage;
   const lastFlownRef = useRef<string | null>(null);
   useEffect(() => {
     if (!mapReady) return;
@@ -802,6 +994,12 @@ export default function ArtisanMap({
     // camera and `shop` keeps that camera instead of flying to the shop.
     const skipFly = skipFirstFlyRef.current;
     skipFirstFlyRef.current = false;
+    // The ships-to map keeps its own camera. A shop picked meanwhile counts
+    // as flown to, so leaving restores the old camera instead of flying.
+    if (coverage) {
+      lastFlownRef.current = selectedPinShop?.id ?? null;
+      return;
+    }
     if (!selectedPinShop) {
       lastFlownRef.current = null;
       return;
@@ -822,7 +1020,7 @@ export default function ArtisanMap({
       duration: duration(900),
       essential: false,
     });
-  }, [selectedPinShop, mapReady, popupVisible, duration]);
+  }, [selectedPinShop, mapReady, popupVisible, duration, coverage]);
 
   // --- Pointer interaction --------------------------------------------------
 
@@ -854,6 +1052,8 @@ export default function ArtisanMap({
 
   const handleClick = useCallback(
     (e: MapLayerMouseEvent) => {
+      // The ships-to map has nothing to pick; keep its selection.
+      if (coverageRef.current) return;
       // Ignore clicks that originate from popups / markers / controls.
       const target = e.originalEvent?.target;
       if (
@@ -999,7 +1199,7 @@ export default function ArtisanMap({
     >
       <MapGL
         ref={mapRef}
-        initialViewState={openingViewport ?? { ...US_CENTER, zoom: US_ZOOM }}
+        initialViewState={openingViewport ?? HOME_VIEW}
         mapStyle={mapStyle}
         style={{ width: "100%", height: "100%" }}
         attributionControl={false}
@@ -1039,6 +1239,15 @@ export default function ArtisanMap({
         </Source>
 
         <Source
+          id={ONLINE_SOURCE_ID}
+          type="geojson"
+          data={onlineGeojson}
+          promoteId="groupId"
+        >
+          <Layer {...layers.onlinePins} />
+        </Source>
+
+        <Source
           id={SELECTED_SOURCE_ID}
           type="geojson"
           data={selectedGeojson}
@@ -1057,6 +1266,24 @@ export default function ArtisanMap({
             layer={boundaryLayer}
             data={boundary.data}
             theme={theme}
+            beforeId={AREA_RING_LAYER_ID}
+          />
+        )}
+
+        {coverage ? (
+          <CoverageOverlay
+            shops={shops}
+            selectedShop={coverageShop}
+            theme={theme}
+            beforeId={AREA_RING_LAYER_ID}
+          />
+        ) : (
+          <ServiceAreaOverlay
+            shops={mapShops}
+            visible={serviceAreas}
+            selectedShop={selectedShop}
+            theme={theme}
+            sectors={sectors}
             beforeId={AREA_RING_LAYER_ID}
           />
         )}
@@ -1083,7 +1310,9 @@ export default function ArtisanMap({
             closeButton={false}
             closeOnClick={false}
             maxWidth="320px"
-            offset={POPUP_OFFSET}
+            offset={
+              selectedPinShop.onlineOnly ? PARCEL_POPUP_OFFSET : POPUP_OFFSET
+            }
             focusAfterOpen={false}
             onClose={() => onSelectRef.current(null)}
           >
@@ -1095,7 +1324,13 @@ export default function ArtisanMap({
         <AttributionControl position="bottom-right" compact />
       </MapGL>
 
-      <MapLegend colors={colors} showUserLocation={!!userLocation} />
+      <MapLegend
+        colors={colors}
+        showUserLocation={!!userLocation}
+        onlineView={onlineView}
+        showServiceAreas={serviceAreas && !coverage}
+        showParcels={onlineView === "pins" && onlineShops.length > 0}
+      />
 
       <Button
         type="button"
@@ -1119,6 +1354,8 @@ export default function ArtisanMap({
           value={boundaryLayer}
           onChange={handleBoundaryLayerChange}
           status={boundary.status}
+          serviceAreas={serviceAreas}
+          onServiceAreasChange={onServiceAreasChange}
           className="absolute top-[121px] right-[10px] z-10"
         />
       )}

@@ -29,7 +29,8 @@ type BoundaryState =
 
 /**
  * One request per file per page load. A failed request is forgotten, so
- * picking the layer again retries it; nothing retries on its own.
+ * picking the layer again retries it; nothing retries on its own. Shared with
+ * the coverage overlay, which loads its regions file the same way.
  */
 const requests = new Map<string, Promise<BoundaryData>>();
 
@@ -44,7 +45,7 @@ function isFeatureCollection(
   );
 }
 
-function loadBoundary(url: string): Promise<BoundaryData> {
+export function loadBoundary(url: string): Promise<BoundaryData> {
   let request = requests.get(url);
   if (!request) {
     request = fetch(url)

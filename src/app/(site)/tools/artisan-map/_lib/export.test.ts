@@ -42,6 +42,13 @@ const privateShop = mapShop({
     offers: "free-text offer",
     needs: "free-text need",
   },
+  reach: {
+    visit: false,
+    serviceRadiusMiles: null,
+    shipsTo: "US_CANADA",
+    sellsOnline: true,
+  },
+  onlineOnly: true,
 });
 
 const PRIVATE_VALUES = [
@@ -59,6 +66,17 @@ describe("toExportRow", () => {
       Object.keys(toExportRow(privateShop, ORIGIN, TEST_SECTORS)),
       [...EXPORT_FIELDS],
     );
+  });
+
+  it("appends the reach columns after the original ones", () => {
+    assert.deepEqual(EXPORT_FIELDS.slice(-6), [
+      "productCount",
+      "serviceCount",
+      "sellsOnline",
+      "shipsTo",
+      "serviceRadiusMiles",
+      "onlineOnly",
+    ]);
   });
 
   it("never includes email, phone, owner or photos", () => {
@@ -98,6 +116,10 @@ describe("toExportRow", () => {
       collabNeedTags: ["Referrals", "Local delivery"],
       productCount: 4,
       serviceCount: 1,
+      sellsOnline: true,
+      shipsTo: "US_CANADA",
+      serviceRadiusMiles: null,
+      onlineOnly: true,
     });
   });
 

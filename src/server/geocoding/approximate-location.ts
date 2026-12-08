@@ -10,6 +10,8 @@
  */
 
 import type { CollaborationTag } from "~/lib/constants/collaboration-tags";
+import type { ShippingScopeValue } from "~/lib/constants/shipping-scope";
+import { isShippingScope } from "~/lib/constants/shipping-scope";
 
 /**
  * A shop's public mutual-aid listing, as the map shows it: only known
@@ -20,6 +22,18 @@ export type MapShopCollaboration = {
   needTags: CollaborationTag[];
   offers: string | null;
   needs: string | null;
+};
+
+/** How customers can get a shop's work, for the map's "how to shop" views. */
+export type MapShopReach = {
+  /** A storefront customers can visit. */
+  visit: boolean;
+  /** Serves customers within this many miles of its location; null if unset. */
+  serviceRadiusMiles: number | null;
+  /** Farthest it ships; "NONE" when it doesn't. */
+  shipsTo: ShippingScopeValue;
+  /** Sells through its own site or a marketplace. */
+  sellsOnline: boolean;
 };
 
 export type MapShopLocation = {
@@ -54,6 +68,13 @@ export type MapShopLocation = {
   isNew: boolean;
   /** Open-to-collaborate listing; null when the shop hasn't filled one in. */
   collab: MapShopCollaboration | null;
+  /** How customers can get the shop's work. */
+  reach: MapShopReach;
+  /**
+   * Reaches customers only by shipping or selling online: no storefront and
+   * no service radius, so its pin is a home area, not a place to go.
+   */
+  onlineOnly: boolean;
 };
 
 /** Trim a string; empty/whitespace-only/nullish becomes null. */
@@ -126,4 +147,37 @@ export function offsetLocation(
     (distance * Math.sin(bearing)) / (METERS_PER_DEGREE_LAT * cosLat);
 
   return { lat: round5(lat + dLat), lng: round5(lng + dLng) };
+}
+
+/** The shop columns `toMapReach` reads. */
+export type MapReachSource = {
+  locationType: string;
+  sellsOnline: boolean;
+  shipsTo: string;
+  serviceRadiusMiles: number | null;
+};
+
+/**
+ * A shop's `reach` and `onlineOnly` for the map. Online-only means it sells
+ * online or ships, isn't a storefront, and has no service radius.
+ */
+export function toMapReach(
+  shop: MapReachSource,
+): Pick<MapShopLocation, "reach" | "onlineOnly"> {
+  const radius = shop.serviceRadiusMiles;
+  const serviceRadiusMiles =
+    typeof radius === "number" && Number.isFinite(radius) && radius > 0
+      ? radius
+      : null;
+  const shipsTo = isShippingScope(shop.shipsTo) ? shop.shipsTo : "NONE";
+  const visit = shop.locationType === "STOREFRONT";
+  const sellsOnline = shop.sellsOnline;
+
+  return {
+    reach: { visit, serviceRadiusMiles, shipsTo, sellsOnline },
+    onlineOnly:
+      (sellsOnline || shipsTo !== "NONE") &&
+      !visit &&
+      serviceRadiusMiles === null,
+  };
 }

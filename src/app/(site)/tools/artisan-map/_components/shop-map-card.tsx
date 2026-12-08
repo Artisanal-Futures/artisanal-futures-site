@@ -1,15 +1,19 @@
 "use client";
 
+import type { LucideIcon } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import Link from "next/link";
 import {
+  Car,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Globe,
   Handshake,
   Link2,
   Mail,
   MapPin,
+  Package,
   Phone,
   Store,
   X,
@@ -25,6 +29,7 @@ import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { OutboundLink } from "~/components/outbound-link";
 
+import { formatShipsTo } from "../_lib/reach";
 import { MatchedItems } from "./matched-items";
 import { SectorBadge } from "./sector-chips";
 import { ShopAvatar } from "./shop-avatar";
@@ -82,6 +87,22 @@ function CollabTags({ label, tags }: { label: string; tags: string[] }) {
   );
 }
 
+/** How a customer gets the shop's work, beyond visiting its address. */
+function reachLines(reach: MapShop["reach"]) {
+  const lines: { icon: LucideIcon; text: string }[] = [];
+  const radius = reach.serviceRadiusMiles;
+  if (radius !== null) {
+    lines.push({
+      icon: Car,
+      text: `Serves within ${radius} ${radius === 1 ? "mile" : "miles"}`,
+    });
+  }
+  const shipsTo = formatShipsTo(reach.shipsTo);
+  if (shipsTo) lines.push({ icon: Package, text: shipsTo });
+  if (reach.sellsOnline) lines.push({ icon: Globe, text: "Sells online" });
+  return lines;
+}
+
 function phoneHref(raw: string): string | null {
   const digits = raw.replace(/[^\d+]/g, "");
   return digits.replace(/\+/g, "").length > 0 ? `tel:${digits}` : null;
@@ -121,6 +142,7 @@ export function ShopMapCard({
   const email = blankToNull(shop.email);
   const phone = blankToNull(shop.phone);
   const telHref = phone ? phoneHref(phone) : null;
+  const reach = reachLines(shop.reach);
   const showOwner =
     !!shop.ownerName &&
     shop.ownerName.trim().toLowerCase() !== shop.name.trim().toLowerCase();
@@ -202,12 +224,29 @@ export function ShopMapCard({
             <MapPin className="size-4 shrink-0" aria-hidden />
             <span className="truncate">
               <span className="text-muted-foreground/70">
-                Approximate area ·{" "}
+                {shop.onlineOnly ? "Based near" : "Approximate area"} ·{" "}
               </span>
               {shop.locality}
             </span>
           </p>
         )
+      )}
+
+      {reach.length > 0 && (
+        <ul
+          aria-label="How to get their work"
+          className="text-foreground flex flex-wrap gap-x-3 gap-y-1 text-sm"
+        >
+          {reach.map(({ icon: Icon, text }) => (
+            <li key={text} className="flex items-center gap-1.5">
+              <Icon
+                className="text-muted-foreground size-4 shrink-0"
+                aria-hidden
+              />
+              {text}
+            </li>
+          ))}
+        </ul>
       )}
 
       {shop.attributeTags.length > 0 && (
