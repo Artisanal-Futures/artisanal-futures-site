@@ -53,6 +53,7 @@ import { DETROIT_BOUNDS, isOffDetroit } from "../_lib/boundaries";
 import { groupCoLocatedShops } from "../_lib/co-located";
 import { COVERAGE_BOUNDS } from "../_lib/coverage";
 import { DEFAULT_ONLINE_VIEW } from "../_lib/reach";
+import { serviceAreaBounds } from "../_lib/service-areas";
 import { BoundaryOverlay, useBoundaryData } from "./boundary-overlay";
 import { CoverageOverlay } from "./coverage-overlay";
 import { MapLayersControl } from "./map-layers-control";
@@ -236,6 +237,8 @@ export type ArtisanMapProps = {
   serviceAreas?: boolean;
   /** Adds the "Service areas" checkbox to the Layers control. */
   onServiceAreasChange?: (on: boolean) => void;
+  /** Pixels covered by a panel along the map's right edge, kept clear when framing shops. */
+  rightInset?: number;
   className?: string;
 };
 
@@ -675,6 +678,7 @@ export default function ArtisanMap({
   onlineView = DEFAULT_ONLINE_VIEW,
   serviceAreas = false,
   onServiceAreasChange,
+  rightInset = 0,
   className,
 }: ArtisanMapProps) {
   const coverage = onlineView === "coverage";
@@ -923,6 +927,12 @@ export default function ArtisanMap({
     // A shared camera (from the URL) replaces the first fit.
     if (isFirstFit && openingViewport) return;
 
+    const padding = {
+      top: FIT_PADDING,
+      bottom: FIT_PADDING,
+      left: FIT_PADDING,
+      right: FIT_PADDING + rightInset,
+    };
     const fit = () => {
       const animate = isFirstFit ? 0 : duration(800);
       // No pins to frame (e.g. the results are all online-only or not yet
@@ -930,7 +940,7 @@ export default function ArtisanMap({
       // camera where the user left it instead of zooming out to the US.
       if (located.length === 0) {
         if (isFirstFit) {
-          map.fitBounds(DETROIT_BOUNDS, { padding: FIT_PADDING, duration: 0 });
+          map.fitBounds(DETROIT_BOUNDS, { padding, duration: 0 });
         }
         return;
       }
@@ -960,7 +970,7 @@ export default function ArtisanMap({
           [minLng, minLat],
           [maxLng, maxLat],
         ],
-        { padding: FIT_PADDING, maxZoom: FIT_MAX_ZOOM, duration: animate },
+        { padding, maxZoom: FIT_MAX_ZOOM, duration: animate },
       );
     };
 
@@ -981,6 +991,7 @@ export default function ArtisanMap({
     duration,
     openingViewport,
     coverage,
+    rightInset,
   ]);
 
   // --- Camera: fly to the selected shop ------------------------------------
@@ -1178,6 +1189,24 @@ export default function ArtisanMap({
     [duration],
   );
 
+  // Service areas are wider than the city view, which would leave the map
+  // sitting inside one tinted circle: frame them all when the layer turns on.
+  const handleServiceAreasChange = useCallback(
+    (on: boolean) => {
+      onServiceAreasChange?.(on);
+      const map = mapRef.current;
+      if (!on || !map) return;
+      const bounds = serviceAreaBounds(mapShops);
+      if (bounds) {
+        map.fitBounds(bounds, {
+          padding: FIT_PADDING,
+          duration: duration(800),
+        });
+      }
+    },
+    [onServiceAreasChange, mapShops, duration],
+  );
+
   // --- Render ---------------------------------------------------------------
 
   if (!mapStyle) {
@@ -1355,7 +1384,9 @@ export default function ArtisanMap({
           onChange={handleBoundaryLayerChange}
           status={boundary.status}
           serviceAreas={serviceAreas}
-          onServiceAreasChange={onServiceAreasChange}
+          onServiceAreasChange={
+            onServiceAreasChange ? handleServiceAreasChange : undefined
+          }
           className="absolute top-[121px] right-[10px] z-10"
         />
       )}
