@@ -288,12 +288,16 @@ function plannedSwaps<T extends Record<string, Swap<unknown> | undefined>>(
 
 /**
  * Tag wording to bring in line with STORE_ATTRIBUTES (the admin checklist and
- * the map's attribute filter). The sign-up form used to save "Female Owned",
- * which the map can't filter on. Renamed rather than removed, and deduplicated,
+ * the map's attribute filter). The sign-up form used to save "Female Owned"
+ * and a sentence-long sustainability tag, which the map couldn't filter on. Renamed rather than removed, and deduplicated,
  * so a shop keeps the meaning whether or not it also has the new tag.
  */
 const TAG_RENAMES: { from: string; to: string }[] = [
   { from: "Female Owned", to: "Woman Owned" },
+  {
+    from: "Carbon neutral/sustainability and environmental friendliness",
+    to: "Sustainability",
+  },
 ];
 
 /** `tags` with each rename applied, first occurrence kept. */
