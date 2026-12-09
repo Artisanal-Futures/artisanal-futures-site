@@ -5,6 +5,7 @@ import "./artisan-map.css";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -33,6 +34,7 @@ import type {
   MapConnectionsPayload,
   MapPlacePin,
 } from "~/lib/constants/shop-connections";
+import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -86,6 +88,7 @@ import {
   clearFilterUpdates,
   howUpdates,
   minLinkStrengthUpdates,
+  panelUpdates,
   parseList,
   parseMapUrlState,
   selectionUpdates,
@@ -113,6 +116,15 @@ import {
   MapViewControl,
 } from "./map-view-control";
 import { NotOnMapTray } from "./not-on-map-tray";
+import {
+  findOnlineRow,
+  ONLINE_BACK_ID,
+  ONLINE_HEADING_ID,
+  ONLINE_PANEL_WIDTH,
+  OnlineShopsPanel,
+  OnlineShopsPhoneToggle,
+  OnlineShopsToggle,
+} from "./online-shops-panel";
 import { PlaceMapCard } from "./place-map-card";
 import { SectorChips } from "./sector-chips";
 import { ShopConnections } from "./shop-connections";
@@ -138,6 +150,24 @@ const DOCKED_CARD_WIDTH = 320;
  * (`right-[5.5rem]`, 88px: wide enough for the "Show all" button) and a gap.
  */
 const DOCKED_CARD_INSET = DOCKED_CARD_WIDTH + 88 + 12;
+/** Map width the docked "Online shops" panel covers, with its margins. */
+const ONLINE_PANEL_INSET = ONLINE_PANEL_WIDTH + 12 + 12;
+/**
+ * Narrowest map area that fits both docked panels and still shows some map.
+ * Below it the online panel shows the selection's card in place of its list.
+ */
+const BOTH_PANELS_MIN_WIDTH = ONLINE_PANEL_INSET + DOCKED_CARD_INSET + 160;
+
+/**
+ * The docked panel folding into its toggle on close: shows where it went.
+ * Transform eases out (exponential); opacity eases in, so the fold reads
+ * before it fades.
+ */
+const PANEL_COLLAPSE_MS = 250;
+const EASE_OUT_EXPO = "cubic-bezier(0.16, 1, 0.3, 1)";
+const EASE_IN_QUAD = "cubic-bezier(0.5, 0, 0.75, 0)";
+/** How long the toggle's ring plays (matches `artisan-map.css`). */
+const TOGGLE_RING_MS = 1200;
 
 /** Targets of the skip links, the tray and the list drawer. */
 const MAP_AREA_ID = "artisan-map-area";
@@ -254,6 +284,51 @@ export function ArtisanMapExplorer({
   const coverage = view === "shipping" && themesPhase === null;
   const mapApiRef = useRef<ArtisanMapApi | null>(null);
 
+  // "Online shops", held locally (instant) and mirrored into `?panel=`. The
+  // connections view has no room for it; it comes back with the map.
+  const [onlineOpen, setOnlineOpen] = useState(
+    () => urlState.panel === "online",
+  );
+  const onlineShown = onlineOpen && view !== "themes";
+  const mapAreaRef = useRef<HTMLDivElement>(null);
+  /** "Online shops (N)": beside the view switch, or the phone's bottom row. */
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const phoneToggleRef = useRef<HTMLButtonElement>(null);
+  /** Whichever toggle is on screen (CSS hides the other one). */
+  const visibleToggle = () =>
+    [toggleRef.current, phoneToggleRef.current].find(
+      (el) => el?.offsetParent != null,
+    ) ?? null;
+  const dockedPanelRef = useRef<HTMLDivElement>(null);
+  /** The docked panel stays mounted (inert) while it folds into the toggle. */
+  const [panelCollapsing, setPanelCollapsing] = useState(false);
+  /** Id of the toggle's one-time ring; 0 when there is none to play. */
+  const [toggleFlash, setToggleFlash] = useState(0);
+  const flashToggle = useCallback(() => setToggleFlash((n) => n + 1), []);
+  useEffect(() => {
+    if (!toggleFlash) return;
+    // Cleared once played, so a toggle mounted later never plays it late.
+    const timer = window.setTimeout(() => setToggleFlash(0), TOGGLE_RING_MS);
+    return () => window.clearTimeout(timer);
+  }, [toggleFlash]);
+  /** Whether the map area fits the online panel and the shop card side by side. */
+  const [bothPanelsFit, setBothPanelsFit] = useState(true);
+  useEffect(() => {
+    const el = mapAreaRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) {
+        setBothPanelsFit(entry.contentRect.width >= BOTH_PANELS_MIN_WIDTH);
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  /** Where focus goes after the panel opens, closes or swaps its content. */
+  const panelFocusRef = useRef<
+    "toggle" | "heading" | "back" | { row: string } | null
+  >(null);
+
   /**
    * Rewrites the query string in place. `history.replaceState` is wired into
    * `useSearchParams` by Next, and unlike `router.replace` it does not
@@ -319,6 +394,7 @@ export function ArtisanMapExplorer({
     attributeCounts,
     sectorCounts,
     howCounts,
+    onlineShops,
     collabCount,
     offerCounts,
     needCounts,
@@ -397,9 +473,13 @@ export function ArtisanMapExplorer({
   const hasFilters = hasActiveFilters({ ...filters, query });
   // One per chip the sidebar shows, so the badge and the chips agree.
   const activeFilterCount = countActiveFilters(filters);
+  // A shop picked in the online panel may be outside the how-to-shop filter.
   const selectedShop = useMemo(
-    () => filtered.find((s) => s.id === selectedId) ?? null,
-    [filtered, selectedId],
+    () =>
+      filtered.find((s) => s.id === selectedId) ??
+      (onlineShown ? onlineShops.find((s) => s.id === selectedId) : null) ??
+      null,
+    [filtered, selectedId, onlineShown, onlineShops],
   );
 
   /** Whether the map draws `shop` (the shipping view draws no pins). */
@@ -440,6 +520,20 @@ export function ArtisanMapExplorer({
     }
   }, [placesSettled, selectedPlaceId, selectedPlace, updateUrl]);
 
+  const hasSelection = !!selectedId || !!selectedPlaceId;
+  // Wide windows dock the card over the map's right side (the themes graph docks
+  // its own) and the online panel over its left; phones, tablets and small
+  // laptops get a bottom sheet instead. Where both don't fit, the online
+  // panel shows the selection's card in place of its list.
+  const hasSelectionCard = selectedShop !== null || selectedPlace !== null;
+  const onlinePanelStacks = !canDock || !bothPanelsFit;
+  const panelHostsCard = onlineShown && hasSelectionCard && onlinePanelStacks;
+  const panelDocked = canDock && onlineShown;
+  const dockedOpen =
+    canDock && view !== "themes" && hasSelectionCard && !panelHostsCard;
+  const sheetOpen = !canDock && (hasSelectionCard || onlineShown);
+  const sheetHeight = sheetOpen ? sheetHeightFor(sheetSnap, viewportHeight) : 0;
+
   /** Selects a shop, or with null clears any selection, shop or place. */
   const selectShop = useCallback(
     (id: string | null) => {
@@ -469,6 +563,115 @@ export function ArtisanMapExplorer({
     [updateUrl],
   );
 
+  /**
+   * True while the panel is open only because "Online only" was switched on,
+   * so switching that filter off (or clearing filters) closes it again. Opening
+   * it from the chip, or from a shared link, keeps it open.
+   */
+  const openedByFilterRef = useRef(false);
+
+  const openOnline = useCallback(
+    (moveFocus: boolean) => {
+      // The panel opens on its list, not on a card it would stand in for.
+      if (onlinePanelStacks && hasSelection) selectShop(null);
+      // Only the filter opens without moving focus.
+      openedByFilterRef.current = !moveFocus;
+      setPanelCollapsing(false);
+      setOnlineOpen(true);
+      setSheetSnap("expanded");
+      if (moveFocus) panelFocusRef.current = "heading";
+      updateUrl(panelUpdates("online"));
+    },
+    [onlinePanelStacks, hasSelection, selectShop, updateUrl],
+  );
+
+  const closeOnline = useCallback(
+    (returnFocus = true) => {
+      openedByFilterRef.current = false;
+      setOnlineOpen(false);
+      // The docked panel folds into the toggle, which then rings; elsewhere
+      // (the phone's sheet, reduced motion) the ring plays straight away.
+      if (panelDocked && !reducedMotion) setPanelCollapsing(true);
+      else flashToggle();
+      if (returnFocus) panelFocusRef.current = "toggle";
+      updateUrl(panelUpdates(null));
+    },
+    [panelDocked, reducedMotion, flashToggle, updateUrl],
+  );
+
+  // Fold the closed panel toward the toggle, then unmount it and ring the
+  // toggle. Reopening mid-fold cancels it (the panel is back at full size).
+  useLayoutEffect(() => {
+    if (!panelCollapsing) return;
+    const panel = dockedPanelRef.current;
+    const toggle = toggleRef.current;
+    if (!panel || toggle?.offsetParent == null) {
+      setPanelCollapsing(false);
+      flashToggle();
+      return;
+    }
+    const from = panel.getBoundingClientRect();
+    const to = toggle.getBoundingClientRect();
+    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+    const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+    const scale = Math.min(1, Math.max(0.05, to.width / from.width));
+    const options = { duration: PANEL_COLLAPSE_MS, fill: "forwards" } as const;
+    const fold = panel.animate(
+      [
+        { transform: "none" },
+        { transform: `translate(${dx}px, ${dy}px) scale(${scale})` },
+      ],
+      { ...options, easing: EASE_OUT_EXPO },
+    );
+    const fade = panel.animate([{ opacity: 1 }, { opacity: 0 }], {
+      ...options,
+      easing: EASE_IN_QUAD,
+    });
+    fold.onfinish = () => {
+      setPanelCollapsing(false);
+      flashToggle();
+    };
+    return () => {
+      fold.onfinish = null;
+      fold.cancel();
+      fade.cancel();
+    };
+  }, [panelCollapsing, flashToggle]);
+
+  /** "Back to online shops": closes the card the panel shows in its place. */
+  const backToOnline = useCallback(() => {
+    const id = selectedId;
+    selectShop(null);
+    setSheetSnap("expanded");
+    panelFocusRef.current = id ? { row: id } : "heading";
+  }, [selectedId, selectShop]);
+
+  const selectFromOnline = useCallback(
+    (id: string) => {
+      selectShop(id);
+      // The row goes with the list; focus follows to the card.
+      if (onlinePanelStacks) panelFocusRef.current = "back";
+    },
+    [onlinePanelStacks, selectShop],
+  );
+
+  // Runs after every render, so it sees what the last action mounted.
+  useEffect(() => {
+    const target = panelFocusRef.current;
+    if (!target) return;
+    panelFocusRef.current = null;
+    const heading = () => document.getElementById(ONLINE_HEADING_ID);
+    const el =
+      target === "toggle"
+        ? (visibleToggle() ?? mapAreaRef.current)
+        : target === "heading"
+          ? heading()
+          : target === "back"
+            ? document.getElementById(ONLINE_BACK_ID)
+            : (findOnlineRow(target.row) ?? heading());
+    el?.focus();
+  });
+
   const focusPeers = useMemo(
     () =>
       selectedShop
@@ -493,17 +696,27 @@ export function ArtisanMapExplorer({
 
   const sidebarRef = useRef<HTMLElement>(null);
 
-  // Escape closes the selected shop's (or place's) card. Focus inside the
-  // card would be lost with it, so it moves to the shop's row in the list.
-  const hasSelection = !!selectedId || !!selectedPlaceId;
+  // Escape closes the selected shop's (or place's) card, then the online
+  // panel. Focus inside the card would be lost with it, so it moves to the
+  // shop's row in the online panel or the list.
   useEffect(() => {
-    if (!hasSelection) return;
+    if (!hasSelection && !onlineShown) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (!shouldClearOnEscape(e, document)) return;
+      if (!hasSelection) {
+        closeOnline();
+        return;
+      }
+      if (panelHostsCard) {
+        backToOnline();
+        return;
+      }
       const focused = document.activeElement;
-      const row = sidebarRef.current?.querySelector<HTMLElement>(
-        'button[aria-current="true"]',
-      );
+      const row =
+        (onlineShown && selectedId ? findOnlineRow(selectedId) : null) ??
+        sidebarRef.current?.querySelector<HTMLElement>(
+          'button[aria-current="true"]',
+        );
       selectShop(null);
       requestAnimationFrame(() => {
         if (focused && !focused.isConnected) row?.focus();
@@ -511,7 +724,15 @@ export function ArtisanMapExplorer({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [hasSelection, selectShop]);
+  }, [
+    hasSelection,
+    onlineShown,
+    panelHostsCard,
+    selectedId,
+    selectShop,
+    closeOnline,
+    backToOnline,
+  ]);
 
   /** Pager props for a shop's card, or undefined when it has the pin to itself. */
   const pagerFor = (shop: MapShop): ShopMapCardPager | undefined => {
@@ -544,9 +765,34 @@ export function ArtisanMapExplorer({
   );
 
   const setHow = useCallback(
-    (next: HowToShop[]) => updateUrl(howUpdates(next)),
-    [updateUrl],
+    (next: HowToShop[]) => {
+      updateUrl(howUpdates(next));
+      // Turning "Online only" on opens the panel; focus stays on the filter.
+      if (
+        next.includes("online") &&
+        !how.includes("online") &&
+        !onlineOpen &&
+        view !== "themes"
+      ) {
+        openOnline(false);
+      }
+    },
+    [how, onlineOpen, view, openOnline, updateUrl],
   );
+
+  // Undo the filter's auto-open when "Online only" goes away, whether it was
+  // switched off or cleared with the other filters; focus stays where it is.
+  // Keyed to the filter going from on to off, because the URL (and so `how`)
+  // can catch up a render after the panel opens.
+  const hadOnlineRef = useRef(how.includes("online"));
+  useEffect(() => {
+    const hasOnline = how.includes("online");
+    const turnedOff = hadOnlineRef.current && !hasOnline;
+    hadOnlineRef.current = hasOnline;
+    if (turnedOff && onlineOpen && openedByFilterRef.current) {
+      closeOnline(false);
+    }
+  }, [how, onlineOpen, closeOnline]);
 
   const setView = useCallback(
     (next: MapView) => {
@@ -670,6 +916,13 @@ export function ArtisanMapExplorer({
     setListOpen(true);
   }, []);
 
+  /** "Open as panel" in the phone's list: close the drawer, then open it. */
+  const onlineFromDrawerRef = useRef(false);
+  const openOnlineFromDrawer = useCallback(() => {
+    onlineFromDrawerRef.current = true;
+    setListOpen(false);
+  }, []);
+
   /** The tray: the list's "Location not listed" group. */
   const showUnlocated = () => {
     if (isDesktop) {
@@ -700,7 +953,11 @@ export function ArtisanMapExplorer({
   type CardVariant = "docked" | "sheet";
 
   /** One card for the docked panel, the themes view and the phone sheet. */
-  const renderShopCard = (shop: MapShop, variant: CardVariant) => {
+  const renderShopCard = (
+    shop: MapShop,
+    variant: CardVariant,
+    onClose: () => void = () => selectShop(null),
+  ) => {
     const { peers, hidden } = visiblePeers(relatedness, shop.id, filteredIds);
     const shopPlaces = (relatedness.placesByShop.get(shop.id) ?? []).flatMap(
       (link): ShopPlaceRow[] => {
@@ -714,7 +971,7 @@ export function ArtisanMapExplorer({
         variant={variant}
         notOnMapNote={shop.location === null}
         userLocation={userLocation}
-        onClose={() => selectShop(null)}
+        onClose={onClose}
         pager={pagerFor(shop)}
         match={matches?.get(shop.id)}
         browseCategory={browseCategory}
@@ -739,7 +996,11 @@ export function ArtisanMapExplorer({
     );
   };
 
-  const renderPlaceCard = (place: MapPlacePin, variant: CardVariant) => {
+  const renderPlaceCard = (
+    place: MapPlacePin,
+    variant: CardVariant,
+    onClose: () => void = () => selectPlace(null),
+  ) => {
     const { peers, hidden } = placePeers(relatedness, place.id, filteredIds);
     return (
       <PlaceMapCard
@@ -752,25 +1013,49 @@ export function ArtisanMapExplorer({
         shopsById={shopsById}
         onSelectShop={selectShop}
         onHoverShop={setHoveredPeerId}
-        onClose={() => selectPlace(null)}
+        onClose={onClose}
       />
     );
   };
 
   /** The selection's card, wherever it shows; null with nothing selected. */
-  const renderSelectionCard = (variant: CardVariant) =>
+  const renderSelectionCard = (variant: CardVariant, onClose?: () => void) =>
     selectedShop
-      ? renderShopCard(selectedShop, variant)
+      ? renderShopCard(selectedShop, variant, onClose)
       : selectedPlace
-        ? renderPlaceCard(selectedPlace, variant)
+        ? renderPlaceCard(selectedPlace, variant, onClose)
         : null;
   const selectionName = selectedShop?.name ?? selectedPlace?.name ?? null;
 
-  // Wide windows dock the card over the map's right side (the themes graph docks
-  // its own); phones, tablets and small laptops get a bottom sheet instead.
-  const dockedOpen = canDock && view !== "themes" && selectionName !== null;
-  const sheetOpen = !canDock && selectionName !== null;
-  const sheetHeight = sheetOpen ? sheetHeightFor(sheetSnap, viewportHeight) : 0;
+  /** "Online shops", docked over the map or in the phone's sheet. */
+  const renderOnlinePanel = (variant: "docked" | "sheet") => (
+    <OnlineShopsPanel
+      variant={variant}
+      shops={onlineShops}
+      selectedShopId={selectedShop?.id ?? null}
+      onSelectShop={selectFromOnline}
+      onHoverShop={setHoveredId}
+      onClose={() => closeOnline()}
+      hasFilters={hasFilters}
+      onClearFilters={clearFilters}
+      card={
+        panelHostsCard ? renderSelectionCard("sheet", backToOnline) : undefined
+      }
+      onBack={backToOnline}
+    />
+  );
+
+  // Connections has no room for the panel; nothing to open with no shops.
+  const showOnlineToggle = view !== "themes" && onlineShops.length > 0;
+  const toggleOnline = () => (onlineShown ? closeOnline() : openOnline(true));
+  const showDockedPanel =
+    panelDocked || (panelCollapsing && canDock && view !== "themes");
+
+  /** Dragging the sheet away closes everything in it. */
+  const closeSheet = () => {
+    if (hasSelection) selectShop(null);
+    if (onlineShown) closeOnline();
+  };
 
   // Only a choice between several sectors earns the phone's chip row.
   const sectorsWithShops = [...sectorTotals.values()].filter(
@@ -824,6 +1109,7 @@ export function ArtisanMapExplorer({
     hoveredShopId: hoveredId,
     onHoverShop: setHoveredId,
     hasPin,
+    onlinePanelOpen: onlineShown,
   };
   // Every shop is a node in the themes view.
   const themesHasCard = useCallback(() => true, []);
@@ -880,6 +1166,9 @@ export function ArtisanMapExplorer({
                 onSelectShop={selectShop}
                 hasPin={view === "themes" ? themesHasCard : hasPin}
                 toggleSelected
+                onOpenOnlinePanel={
+                  showOnlineToggle ? () => openOnline(true) : undefined
+                }
               />
             </aside>
           )}
@@ -929,6 +1218,7 @@ export function ArtisanMapExplorer({
           {/* Map area: view switch first, then the map and its rail, then
               the selection card and the tray, as they read on screen. */}
           <div
+            ref={mapAreaRef}
             id={MAP_AREA_ID}
             tabIndex={-1}
             aria-label="Map"
@@ -936,12 +1226,30 @@ export function ArtisanMapExplorer({
             className="@container relative min-h-0 min-w-0 flex-1"
           >
             {!sheetOpen && (
-              <div className="pointer-events-none absolute top-3 left-3 z-10 flex max-w-[calc(100%-4.5rem)] flex-col items-start gap-2 pointer-coarse:max-w-[calc(100%-5.25rem)]">
-                <MapViewControl
-                  value={view}
-                  onChange={setView}
-                  className="pointer-events-auto max-w-full"
-                />
+              <div
+                className={cn(
+                  "pointer-events-none absolute top-3 left-3 z-10 flex max-w-[calc(100%-4.5rem)] flex-col items-start gap-2 pointer-coarse:max-w-[calc(100%-5.25rem)]",
+                  // Ends above the bottom-left chips, so they stay in reach.
+                  showDockedPanel && "bottom-14 pointer-coarse:bottom-16",
+                )}
+              >
+                <div className="flex max-w-full flex-wrap items-start gap-2">
+                  <MapViewControl
+                    value={view}
+                    onChange={setView}
+                    className="pointer-events-auto max-w-full"
+                  />
+                  {showOnlineToggle && (
+                    <OnlineShopsToggle
+                      ref={toggleRef}
+                      count={onlineShops.length}
+                      expanded={onlineShown}
+                      onToggle={toggleOnline}
+                      flash={toggleFlash}
+                      className="pointer-events-auto hidden md:flex"
+                    />
+                  )}
+                </div>
                 {coverage && selectedShop && (
                   <CoverageFocusChip
                     shop={selectedShop}
@@ -954,6 +1262,18 @@ export function ArtisanMapExplorer({
                   !filtered.some((s) => s.reach.shipsTo !== "NONE") && (
                     <CoverageEmptyNote className="pointer-events-auto" />
                   )}
+                {/* Desktop: online shops, docked under the view switch;
+                    inert while it folds away into the toggle. */}
+                {showDockedPanel && (
+                  <div
+                    ref={dockedPanelRef}
+                    inert={!panelDocked}
+                    className="pointer-events-auto flex min-h-0 max-w-full flex-col"
+                    style={{ width: ONLINE_PANEL_WIDTH }}
+                  >
+                    {renderOnlinePanel("docked")}
+                  </div>
+                )}
               </div>
             )}
 
@@ -971,6 +1291,7 @@ export function ArtisanMapExplorer({
               coverage={coverage}
               serviceAreas={areas}
               rightInset={dockedOpen ? DOCKED_CARD_INSET : 0}
+              leftInset={panelDocked ? ONLINE_PANEL_INSET : 0}
               bottomInset={sheetHeight}
               controlsHidden={sheetOpen}
               onServiceAreasChange={setAreas}
@@ -1019,10 +1340,11 @@ export function ArtisanMapExplorer({
             )}
 
             {/* Desktop: the selection's card, docked beside the rail; below
-                the view switch when the map is too narrow for both. */}
+                the view switch and "Online shops" when the map is too narrow
+                for both (55rem clears that row beside the card). */}
             {dockedOpen && (
               <div
-                className="pointer-events-none absolute inset-y-3 right-[5.5rem] z-20 flex max-w-[calc(100%-6.5rem)] flex-col @max-[44rem]:top-[4.5rem] pointer-coarse:right-24"
+                className="pointer-events-none absolute inset-y-3 right-[5.5rem] z-20 flex max-w-[calc(100%-6.5rem)] flex-col @max-[55rem]:top-[4.5rem] pointer-coarse:right-24"
                 style={{ width: DOCKED_CARD_WIDTH }}
               >
                 <div className="pointer-events-auto max-h-full overflow-y-auto overscroll-contain rounded-xl">
@@ -1031,19 +1353,29 @@ export function ArtisanMapExplorer({
               </div>
             )}
 
-            {/* Bottom-left: the phone's list button, and artisans the map
-                can't show; on phones, clear of the attribution's first,
-                expanded line. */}
+            {/* Bottom-left: the phone's list and online shops buttons, and
+                artisans the map can't show; on phones, clear of the
+                attribution's first, expanded line. */}
             {!sheetOpen && (
               <div className="pointer-events-none absolute bottom-9 left-3 z-10 flex max-w-[calc(100%-4rem)] flex-wrap items-end gap-2 md:bottom-3">
                 <Button
                   type="button"
                   onClick={() => openList(null)}
-                  className="pointer-events-auto h-9 rounded-full shadow-md md:hidden pointer-coarse:h-11"
+                  className="pointer-events-auto h-11 rounded-full shadow-md md:hidden"
                 >
                   <List aria-hidden />
                   List ({filtered.length})
                 </Button>
+                {showOnlineToggle && (
+                  <OnlineShopsPhoneToggle
+                    ref={phoneToggleRef}
+                    count={onlineShops.length}
+                    expanded={onlineShown}
+                    onToggle={toggleOnline}
+                    flash={toggleFlash}
+                    className="pointer-events-auto md:hidden"
+                  />
+                )}
                 {view === "geo" && unlocatedCount > 0 && (
                   <NotOnMapTray
                     count={unlocatedCount}
@@ -1055,17 +1387,23 @@ export function ArtisanMapExplorer({
             )}
           </div>
 
-          {/* Phone: the selection's sheet, over any view. */}
+          {/* Phone: the selection's sheet, over any view, or online shops. */}
           {sheetOpen && (
             <MapBottomSheet
-              label={`${selectionName} details`}
+              label={
+                onlineShown && !panelHostsCard
+                  ? "Online shops"
+                  : `${selectionName} details`
+              }
               snap={sheetSnap}
               onSnapChange={setSheetSnap}
-              onClose={() => selectShop(null)}
+              onClose={closeSheet}
               viewportHeight={viewportHeight}
               reducedMotion={reducedMotion}
             >
-              {renderSelectionCard("sheet")}
+              {onlineShown
+                ? renderOnlinePanel("sheet")
+                : renderSelectionCard("sheet")}
             </MapBottomSheet>
           )}
 
@@ -1074,6 +1412,14 @@ export function ArtisanMapExplorer({
             <DrawerContent
               ref={listDrawerRef}
               className="artisan-map-focus h-[80dvh] max-h-[80dvh]"
+              onCloseAutoFocus={(e) => {
+                // "Open as panel": the drawer is gone, so the panel's sheet
+                // opens and takes focus instead of the list button.
+                if (!onlineFromDrawerRef.current) return;
+                onlineFromDrawerRef.current = false;
+                e.preventDefault();
+                openOnline(true);
+              }}
               onOpenAutoFocus={(e) => {
                 const target = listFocusRef.current;
                 listFocusRef.current = null;
@@ -1097,6 +1443,9 @@ export function ArtisanMapExplorer({
                 {...sidebarProps}
                 onSelectShop={selectFromDrawer}
                 hideControls
+                onOpenOnlinePanel={
+                  showOnlineToggle ? openOnlineFromDrawer : undefined
+                }
               />
             </DrawerContent>
           </Drawer>

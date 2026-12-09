@@ -46,3 +46,27 @@
       color-mix(in oklab, var(--artisan-map-user-color) 25%, transparent),
     0 1px 3px rgb(0 0 0 / 0.3);
 }
+
+/*
+ * "Online shops" toggle, after its panel closes: a ring that fades once, so
+ * the eye lands where the panel went. Opacity only, so it holds under reduced
+ * motion as a still ring that fades.
+ */
+.artisan-map-toggle-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px var(--foreground);
+  pointer-events: none;
+  opacity: 0;
+  animation: artisan-map-toggle-ring 1.2s cubic-bezier(0.7, 0, 0.84, 0);
+}
+
+@keyframes artisan-map-toggle-ring {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}

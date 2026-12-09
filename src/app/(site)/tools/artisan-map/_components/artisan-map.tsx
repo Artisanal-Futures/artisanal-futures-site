@@ -311,6 +311,8 @@ export type ArtisanMapProps = {
    * when framing shops and flying to the selection.
    */
   rightInset?: number;
+  /** The same along the left edge, for the docked "Online shops" panel. */
+  leftInset?: number;
   /**
    * Height of a sheet fixed to the bottom of the viewport (the phone's
    * selection sheet). The part over the map is kept clear the same way, and
@@ -1117,6 +1119,7 @@ export default function ArtisanMap({
   serviceAreas = false,
   onServiceAreasChange,
   rightInset = 0,
+  leftInset = 0,
   bottomInset = 0,
   controlsHidden = false,
   focusPeers = NO_PEERS,
@@ -1472,23 +1475,28 @@ export default function ArtisanMap({
   }, [sheetOverlapFor, mapReady]);
 
   /**
-   * Room the docked card and the sheet take, never the whole map. Measured
+   * Room the docked panels and the sheet take, never the whole map. Measured
    * when called, so a fly in the same commit as the sheet opening sees it.
    */
   const getInsets = useCallback(() => {
     const el = mapRef.current?.getContainer();
-    if (!el) return { right: 0, bottom: 0 };
+    if (!el) return { left: 0, right: 0, bottom: 0 };
+    const right = Math.min(
+      rightInset,
+      Math.max(0, el.clientWidth - MIN_VISIBLE_WIDTH),
+    );
     return {
-      right: Math.min(
-        rightInset,
-        Math.max(0, el.clientWidth - MIN_VISIBLE_WIDTH),
+      left: Math.min(
+        leftInset,
+        Math.max(0, el.clientWidth - MIN_VISIBLE_WIDTH - right),
       ),
+      right,
       bottom: Math.min(
         sheetOverlapFor(el),
         Math.max(0, el.clientHeight - MIN_VISIBLE_WIDTH),
       ),
     };
-  }, [rightInset, sheetOverlapFor]);
+  }, [rightInset, leftInset, sheetOverlapFor]);
 
   // --- Feature-state sync (hover / selected) -------------------------------
 
@@ -1650,7 +1658,7 @@ export default function ArtisanMap({
       const padding = {
         top: FIT_PADDING,
         bottom: FIT_PADDING + insets.bottom,
-        left: FIT_PADDING,
+        left: FIT_PADDING + insets.left,
         right: FIT_PADDING + insets.right,
       };
       if (located.length === 0) {
@@ -1779,7 +1787,7 @@ export default function ArtisanMap({
     map.flyTo({
       center: [flyLng, flyLat],
       zoom: Math.max(map.getZoom(), SELECT_MIN_ZOOM),
-      offset: [-insets.right / 2, -insets.bottom / 2],
+      offset: [(insets.left - insets.right) / 2, -insets.bottom / 2],
       duration: duration(900),
       essential: false,
     });

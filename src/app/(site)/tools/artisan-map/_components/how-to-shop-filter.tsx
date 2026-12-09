@@ -2,7 +2,7 @@
 
 import type { LucideIcon } from "lucide-react";
 import { useId } from "react";
-import { Car, Package, Store } from "lucide-react";
+import { Car, Globe, Package, Store } from "lucide-react";
 
 import type { HowToShop } from "../_lib/reach";
 import { cn } from "~/lib/utils";
@@ -13,6 +13,7 @@ const ICONS: Record<HowToShop, LucideIcon> = {
   visit: Store,
   local: Car,
   ships: Package,
+  online: Globe,
 };
 
 const chipClass =
@@ -27,7 +28,7 @@ function toggleHow(selected: readonly HowToShop[], value: HowToShop) {
 }
 
 /**
- * "How to shop": visit in person, comes to you, or ships. Multi-select chips
+ * "How to shop": visit in person, comes to you, ships, or online only. Multi-select chips
  * with counts; nothing selected means every shop. Used in the desktop sidebar
  * and the mobile filters drawer.
  */

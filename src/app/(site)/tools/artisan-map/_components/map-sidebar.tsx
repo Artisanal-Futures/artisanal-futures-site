@@ -282,6 +282,10 @@ export type MapSidebarProps = CollabFilterProps & {
   hasPin?: (shop: MapShop) => boolean;
   /** Clicking the selected item again deselects it. */
   toggleSelected?: boolean;
+  /** "Open as panel" on the "Ships / online only" group; hidden without it. */
+  onOpenOnlinePanel?: () => void;
+  /** The "Online shops" panel is open, so "Open as panel" hides. */
+  onlinePanelOpen?: boolean;
   /** @deprecated Unused: the row only shows its selected state. */
   renderCard?: (shop: MapShop) => ReactNode;
   className?: string;
@@ -324,6 +328,8 @@ export function MapSidebar({
   onHoverShop,
   hideControls = false,
   toggleSelected = false,
+  onOpenOnlinePanel,
+  onlinePanelOpen = false,
   className,
 }: MapSidebarProps) {
   const allSectors = useMapSectors();
@@ -537,21 +543,36 @@ export function MapSidebar({
     title: string,
     list: MapShop[],
     icon: ReactNode,
-    headingProps?: { id: string },
-  ) =>
-    list.length > 0 && (
+    options?: { id?: string; action?: ReactNode },
+  ) => {
+    if (list.length === 0) return null;
+    const heading = (
+      <h2
+        id={options?.id}
+        tabIndex={options?.id ? -1 : undefined}
+        className={cn(
+          "text-foreground flex items-center gap-1.5 text-sm font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:[outline-style:solid]",
+          !options?.action && "px-2.5 pt-3 pb-1",
+        )}
+      >
+        {icon}
+        {title} ({list.length})
+      </h2>
+    );
+    return (
       <section aria-label={title} className="flex flex-col gap-1">
-        <h2
-          {...headingProps}
-          tabIndex={headingProps ? -1 : undefined}
-          className="text-foreground flex items-center gap-1.5 px-2.5 pt-3 pb-1 text-sm font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:[outline-style:solid]"
-        >
-          {icon}
-          {title} ({list.length})
-        </h2>
+        {options?.action ? (
+          <div className="flex items-center justify-between gap-2 px-2.5 pt-3 pb-1 pointer-coarse:pt-1.5 pointer-coarse:pr-0.5 pointer-coarse:pb-0">
+            {heading}
+            {options.action}
+          </div>
+        ) : (
+          heading
+        )}
         <ul className="flex flex-col gap-0.5">{list.map(renderItem)}</ul>
       </section>
     );
+  };
 
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
@@ -745,6 +766,19 @@ export function MapSidebar({
               "Ships / online only",
               onlineOnly,
               <Package className="size-3.5" aria-hidden />,
+              {
+                action: onOpenOnlinePanel && !onlinePanelOpen && (
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="h-auto shrink-0 p-0 pointer-coarse:min-h-11 pointer-coarse:px-2"
+                    onClick={onOpenOnlinePanel}
+                  >
+                    Open as panel
+                  </Button>
+                ),
+              },
             )}
             {section(
               "Location not listed",

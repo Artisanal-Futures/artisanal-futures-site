@@ -8,7 +8,9 @@ import {
   clearFilterUpdates,
   howUpdates,
   minLinkStrengthUpdates,
+  panelUpdates,
   parseList,
+  parseMapPanel,
   parseMapUrlState,
   parseMapView,
   parseMinLinkStrength,
@@ -36,6 +38,7 @@ describe("parseMapUrlState", () => {
       areas: false,
       view: "geo",
       minLinkStrength: 1,
+      panel: null,
     });
   });
 
@@ -45,7 +48,7 @@ describe("parseMapUrlState", () => {
         "q=pottery&attributes=Black+Owned,Woman+Owned&how=ships,visit&sectors=food-land,bogus" +
           "&collab=1&offers=storage-space,local-delivery,nope&needs=referrals" +
           "&category=Candles&shop=abc&lng=-83.05&lat=42.35&zoom=12&layer=neighborhoods" +
-          "&online=coverage&areas=1&view=themes&links=3",
+          "&online=coverage&areas=1&view=themes&links=3&panel=online",
       ),
       TEST_SLUGS,
     );
@@ -65,6 +68,7 @@ describe("parseMapUrlState", () => {
       areas: true,
       view: "themes",
       minLinkStrength: 3,
+      panel: "online",
     });
   });
 });
@@ -292,10 +296,10 @@ describe("clearFilterUpdates", () => {
       applyUrlUpdates(
         "q=x&attributes=a&how=ships&visit=1&sectors=food-land&collab=1&offers=referrals" +
           "&needs=storage-space&category=Candles&shop=abc&lng=-83.05&lat=42.35&zoom=12" +
-          "&layer=zip&online=panel&areas=1&view=themes&links=4&other=1",
+          "&layer=zip&online=panel&areas=1&view=themes&links=4&panel=online&other=1",
         clearFilterUpdates(),
       ),
-      "shop=abc&lng=-83.05&lat=42.35&zoom=12&layer=zip&online=panel&areas=1&view=themes&links=4&other=1",
+      "shop=abc&lng=-83.05&lat=42.35&zoom=12&layer=zip&online=panel&areas=1&view=themes&links=4&panel=online&other=1",
     );
   });
 });
@@ -334,6 +338,32 @@ describe("view", () => {
       "q=x&view=shipping",
     );
     assert.equal(applyUrlUpdates("online=panel", viewUpdates("geo")), "");
+  });
+});
+
+describe("panel", () => {
+  it("reads online and treats anything else as no panel", () => {
+    assert.equal(parseMapPanel("online"), "online");
+    for (const bad of ["Online", "offline", "", " online", null, undefined])
+      assert.equal(parseMapPanel(bad), null);
+  });
+
+  it("is not a filter, and survives Clear filters", () => {
+    assert.equal(
+      applyUrlUpdates("how=online&panel=online", clearFilterUpdates()),
+      "panel=online",
+    );
+  });
+
+  it("opens and closes without touching other params", () => {
+    assert.equal(
+      applyUrlUpdates("q=x", panelUpdates("online")),
+      "q=x&panel=online",
+    );
+    assert.equal(
+      applyUrlUpdates("panel=online&q=x", panelUpdates(null)),
+      "q=x",
+    );
   });
 });
 

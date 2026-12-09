@@ -84,7 +84,10 @@ export function MapBottomSheet({
 
   useEffect(() => {
     const previous = document.activeElement;
-    sheetRef.current?.focus({ preventScroll: true });
+    // Content may already have taken focus (the online panel's heading).
+    if (!sheetRef.current?.contains(previous)) {
+      sheetRef.current?.focus({ preventScroll: true });
+    }
     return () => {
       // Only when focus went down with the sheet, not if it moved on.
       const active = document.activeElement;

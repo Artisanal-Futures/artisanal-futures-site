@@ -38,7 +38,8 @@ export type MapUrlParam =
   | "online"
   | "areas"
   | "view"
-  | "links";
+  | "links"
+  | "panel";
 
 /** `value` sets the param, `null` (or "") removes it. */
 export type MapUrlUpdates = Partial<Record<MapUrlParam, string | null>>;
@@ -80,7 +81,12 @@ export type MapUrlState = {
   view: MapView;
   /** Weakest collaboration link drawn in the themes view (`links=1..4`). */
   minLinkStrength: number;
+  /** A panel open over the map (`panel=online`); null when none. */
+  panel: MapPanel | null;
 };
+
+/** Panels that open over the map: "online" lists the online-only shops. */
+export type MapPanel = "online";
 
 /** The map, the connections graph, or where shops ship. */
 export type MapView = "geo" | "themes" | "shipping";
@@ -101,7 +107,8 @@ type SearchParamsLike = Pick<URLSearchParams, "get">;
 
 /**
  * The filter params "Clear filters" resets. The selection, the camera
- * (`lng`/`lat`/`zoom`) and the view params (`layer`, `areas`, `view`, `links`) are
+ * (`lng`/`lat`/`zoom`) and the view params (`layer`, `areas`, `view`, `links`,
+ * `panel`) are
  * deliberately not filters and survive it. The legacy `visit` is cleared
  * along with `how`, which replaced it.
  */
@@ -229,6 +236,16 @@ export function minLinkStrengthUpdates(strength: number): MapUrlUpdates {
   };
 }
 
+/** `panel=online`; anything else (or absent) is no panel. */
+export function parseMapPanel(raw: string | null | undefined): MapPanel | null {
+  return raw === "online" ? raw : null;
+}
+
+/** Updates that open `panel`, or with null close any. */
+export function panelUpdates(panel: MapPanel | null): MapUrlUpdates {
+  return { panel };
+}
+
 /** Trimmed, or null when blank or too long for the search endpoint to accept. */
 function parseCategory(raw: string | null): string | null {
   const category = raw?.trim();
@@ -264,6 +281,7 @@ export function parseMapUrlState(
     areas: sp.get("areas") === "1",
     view: parseViewParam(sp),
     minLinkStrength: parseMinLinkStrength(sp.get("links")),
+    panel: parseMapPanel(sp.get("panel")),
   };
 }
 

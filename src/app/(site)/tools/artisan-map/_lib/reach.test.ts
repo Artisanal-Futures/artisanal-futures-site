@@ -44,12 +44,21 @@ describe("HOW_TO_SHOP_PREDICATES", () => {
     assert.deepEqual(matching(mapShop({ reach: reach() })), ["local"]);
   });
 
-  it("an online-only shop is only ships", () => {
+  it("an online-only shop is ships and online only", () => {
     assert.deepEqual(
       matching(
         mapShop({ reach: reach({ sellsOnline: true }), onlineOnly: true }),
       ),
-      ["ships"],
+      ["ships", "online"],
+    );
+  });
+
+  it("a storefront that ships is not online only", () => {
+    assert.equal(
+      HOW_TO_SHOP_PREDICATES.online(
+        mapShop({ reach: reach({ visit: true, sellsOnline: true }) }),
+      ),
+      false,
     );
   });
 
