@@ -25,6 +25,10 @@ type PlaceMapCardProps = {
   onSelectShop: (id: string) => void;
   onHoverShop?: (id: string | null) => void;
   onClose?: () => void;
+  /** "docked" is a floating card over the map; "sheet" sits in a bottom sheet that supplies the chrome. */
+  variant?: "docked" | "sheet";
+  /** Adds "No map location listed" near the address. */
+  notOnMapNote?: boolean;
   className?: string;
 };
 
@@ -37,6 +41,8 @@ export function PlaceMapCard({
   onSelectShop,
   onHoverShop,
   onClose,
+  variant = "docked",
+  notOnMapNote = false,
   className,
 }: PlaceMapCardProps) {
   const website = normalizeWebsite(place.website);
@@ -56,11 +62,12 @@ export function PlaceMapCard({
     <article
       aria-label={place.name}
       className={cn(
-        "bg-card text-card-foreground relative flex w-full flex-col gap-3 rounded-xl border p-4 text-left shadow-lg",
+        "bg-card text-card-foreground relative flex w-full flex-col gap-3 p-4 text-left",
+        variant === "docked" && "rounded-xl border shadow-lg",
         className,
       )}
     >
-      <header className={cn("flex min-w-0 flex-col gap-1", onClose && "pr-6")}>
+      <header className={cn("flex min-w-0 flex-col gap-1", onClose && "pr-8")}>
         <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
           <PlaceDot upcoming={place.upcoming} />
           Place
@@ -80,7 +87,7 @@ export function PlaceMapCard({
             size="icon-xs"
             aria-label="Close"
             onClick={onClose}
-            className="text-muted-foreground absolute top-2 right-2 size-7"
+            className="text-muted-foreground absolute top-1 right-1 size-9 pointer-coarse:size-11"
           >
             <X className="size-4" aria-hidden />
           </Button>
@@ -106,6 +113,38 @@ export function PlaceMapCard({
           </span>
         </p>
       )}
+
+      {notOnMapNote && (
+        <p className="text-muted-foreground text-sm">No map location listed</p>
+      )}
+
+      <div className="flex items-center gap-2">
+        {website && (
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="flex-1 pointer-coarse:h-11"
+          >
+            <OutboundLink href={website} track={null}>
+              Website
+              <ExternalLink aria-hidden />
+              <span className="sr-only">(opens in a new tab)</span>
+            </OutboundLink>
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Copy link to ${place.name} on the map`}
+          title="Copy link"
+          onClick={() => void copyLink()}
+          className={cn("pointer-coarse:size-11", !website && "ml-auto")}
+        >
+          <Link2 aria-hidden />
+        </Button>
+      </div>
 
       {(rows.length > 0 || hidden > 0) && (
         <section
@@ -138,29 +177,6 @@ export function PlaceMapCard({
           )}
         </section>
       )}
-
-      <div className="flex items-center gap-2 pt-1">
-        {website && (
-          <Button asChild variant="outline" size="sm" className="flex-1">
-            <OutboundLink href={website} track={null}>
-              Website
-              <ExternalLink aria-hidden />
-              <span className="sr-only">(opens in a new tab)</span>
-            </OutboundLink>
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Copy link to ${place.name} on the map`}
-          title="Copy link"
-          onClick={() => void copyLink()}
-          className={cn(!website && "ml-auto")}
-        >
-          <Link2 aria-hidden />
-        </Button>
-      </div>
     </article>
   );
 }

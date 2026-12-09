@@ -64,31 +64,6 @@ export function serializeHow(how: readonly HowToShop[]): string | null {
 }
 
 // ---------------------------------------------------------------------------
-// Online-only views (Phase 1 comparison)
-// ---------------------------------------------------------------------------
-
-/**
- * How online-only shops are shown, switchable live with `?online=`:
- * a side panel, a parcel icon near their home area, or a ships-to map.
- */
-export type OnlineView = "panel" | "pins" | "coverage";
-
-export const DEFAULT_ONLINE_VIEW: OnlineView = "pins";
-
-export const ONLINE_VIEWS: readonly { value: OnlineView; label: string }[] = [
-  { value: "panel", label: "Side panel" },
-  { value: "pins", label: "Map icon" },
-  { value: "coverage", label: "Ships-to map" },
-];
-
-/** `?online=` value, defaulting to `pins` for anything unknown or missing. */
-export function parseOnlineView(raw: string | null | undefined): OnlineView {
-  return ONLINE_VIEWS.some((view) => view.value === raw)
-    ? (raw as OnlineView)
-    : DEFAULT_ONLINE_VIEW;
-}
-
-// ---------------------------------------------------------------------------
 // Copy
 // ---------------------------------------------------------------------------
 

@@ -5,71 +5,21 @@ import type { LayerProps } from "react-map-gl/maplibre";
 import { useEffect, useMemo, useState } from "react";
 import { Layer, Source } from "react-map-gl/maplibre";
 
-import type { BoundaryLayerId } from "../_lib/boundaries";
+import type { BoundaryData, BoundaryLayerId } from "../_lib/boundaries";
 import type { MapTheme } from "./map-style";
 
-import { BOUNDARY_LAYERS } from "../_lib/boundaries";
+import { BOUNDARY_LAYERS, loadBoundary } from "../_lib/boundaries";
 import { basemapLabelColors, MAP_FONT_REGULAR } from "./map-style";
 
 // ---------------------------------------------------------------------------
 // Data
 // ---------------------------------------------------------------------------
 
-export type BoundaryData = {
-  geojson: GeoJSON.FeatureCollection;
-  /** Whether the file carries its own label Points (see the README). */
-  hasLabelPoints: boolean;
-};
-
 export type BoundaryStatus = "idle" | "loading" | "ready" | "error";
 
 type BoundaryState =
   | { layer: BoundaryLayerId; status: "ready"; data: BoundaryData }
   | { layer: BoundaryLayerId; status: "error"; data: null };
-
-/**
- * One request per file per page load. A failed request is forgotten, so
- * picking the layer again retries it; nothing retries on its own. Shared with
- * the coverage overlay, which loads its regions file the same way.
- */
-const requests = new Map<string, Promise<BoundaryData>>();
-
-function isFeatureCollection(
-  value: unknown,
-): value is GeoJSON.FeatureCollection {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as { type?: unknown }).type === "FeatureCollection" &&
-    Array.isArray((value as { features?: unknown }).features)
-  );
-}
-
-export function loadBoundary(url: string): Promise<BoundaryData> {
-  let request = requests.get(url);
-  if (!request) {
-    request = fetch(url)
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-        const json: unknown = await res.json();
-        if (!isFeatureCollection(json)) {
-          throw new Error(`${url}: not a GeoJSON FeatureCollection`);
-        }
-        return {
-          geojson: json,
-          hasLabelPoints: json.features.some(
-            (f) => f.geometry?.type === "Point",
-          ),
-        };
-      })
-      .catch((err: unknown) => {
-        requests.delete(url);
-        throw err;
-      });
-    requests.set(url, request);
-  }
-  return request;
-}
 
 /**
  * Fetches the active layer's GeoJSON (lazily: nothing loads until a layer is

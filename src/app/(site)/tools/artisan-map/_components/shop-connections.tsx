@@ -37,13 +37,13 @@ function StrengthMeter({ strength }: { strength: Strength }) {
 }
 
 /** Set apart from inferred links: someone confirmed this one. */
-function RecordedMarker() {
+function ConfirmedMarker() {
   return (
     <span
-      title="Recorded by Artisanal Futures, not inferred from their listings"
-      className="text-muted-foreground shrink-0 rounded-sm border px-1 py-px text-[10px] leading-none font-medium"
+      title="Confirmed by Artisanal Futures, not inferred from their listings"
+      className="text-muted-foreground shrink-0 rounded-sm border px-1 py-0.5 text-xs leading-none font-medium"
     >
-      Recorded
+      Confirmed
     </span>
   );
 }
@@ -63,7 +63,7 @@ export function PlaceDot({ upcoming }: { upcoming: boolean }) {
   );
 }
 
-/** Recorded ties and their notes first, then what the two share. */
+/** Confirmed ties and their notes first, then what the two share. */
 export function ReasonLines({ peer }: { peer: RelatedPeer }) {
   const { recorded, notes, offers, needs, shared } = describeReasons(
     peer.reasons,
@@ -121,15 +121,22 @@ export function ConnectionRow({
       <button
         type="button"
         onClick={onSelect}
-        onMouseEnter={() => onHover?.(true)}
-        onFocus={() => onHover?.(true)}
-        onMouseLeave={() => onHover?.(false)}
+        // Hover is a mouse thing: a tap must never leave a row "hovered".
+        onPointerEnter={(e) => {
+          if (e.pointerType === "mouse") onHover?.(true);
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === "mouse") onHover?.(false);
+        }}
+        onFocus={(e) => {
+          if (e.currentTarget.matches(":focus-visible")) onHover?.(true);
+        }}
         onBlur={() => onHover?.(false)}
-        className="hover:bg-accent focus-visible:ring-ring/50 flex w-full items-start gap-2 rounded-md px-1.5 py-1.5 text-left outline-none focus-visible:ring-[3px]"
+        className="hover:bg-accent hover:[&_.text-muted-foreground]:text-foreground/80 focus-visible:outline-foreground flex w-full items-start gap-2 rounded-md px-1.5 py-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 pointer-coarse:min-h-11"
       >
         <span className="mt-1.5 flex">{marker}</span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-medium">{title}</span>
+          <span className="text-sm font-medium wrap-break-word">{title}</span>
           {children}
         </span>
         {aside && <span className="mt-1.5 flex">{aside}</span>}
@@ -152,7 +159,43 @@ export type ShopConnectionsProps = {
   places?: ShopPlaceRow[];
   onSelectPlace?: (id: string) => void;
   onHoverPlace?: (id: string | null) => void;
+  /** The confirmed ties failed to load; only shared-interest links show. */
+  recordedUnavailable?: boolean;
+  onRetryRecorded?: () => void;
 };
+
+/** Inline note for when confirmed ties couldn't load. */
+export function RecordedUnavailableNote({
+  onRetry,
+  className,
+}: {
+  onRetry?: () => void;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "bg-muted/50 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border px-3 py-2 text-xs",
+        className,
+      )}
+    >
+      <p className="text-foreground/80">
+        Confirmed ties couldn&apos;t load. Shared-interest links still show.
+      </p>
+      {onRetry && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-8 pointer-coarse:h-11"
+          onClick={onRetry}
+        >
+          Retry
+        </Button>
+      )}
+    </div>
+  );
+}
 
 /** Other shops this one could work with, recorded ties then strongest first. */
 export function ShopConnections({
@@ -164,17 +207,29 @@ export function ShopConnections({
   places = [],
   onSelectPlace,
   onHoverPlace,
+  recordedUnavailable = false,
+  onRetryRecorded,
 }: ShopConnectionsProps) {
   const [expanded, setExpanded] = useState(false);
   const rows = peers.filter((peer) => shopsById.has(peer.id));
   const placeRows = onSelectPlace ? places : [];
-  if (rows.length === 0 && hidden === 0 && placeRows.length === 0) return null;
+  if (
+    rows.length === 0 &&
+    hidden === 0 &&
+    placeRows.length === 0 &&
+    !recordedUnavailable
+  ) {
+    return null;
+  }
 
   const shown = expanded ? rows : rows.slice(0, INITIAL_LIMIT);
   const anyRecorded = rows.some((peer) => peer.recorded);
 
   return (
     <>
+      {recordedUnavailable && (
+        <RecordedUnavailableNote onRetry={onRetryRecorded} />
+      )}
       {placeRows.length > 0 && (
         <section aria-label="Places" className="flex flex-col gap-1.5">
           <h4 className="text-sm font-semibold">Places</h4>
@@ -189,17 +244,16 @@ export function ShopConnections({
                       {connectionLabel(row.kind, row.direction)} ·{" "}
                     </span>
                     {row.place.name}
-                    {row.place.upcoming && (
-                      <span className="text-muted-foreground font-normal">
-                        {" "}
-                        — Opening soon
-                      </span>
-                    )}
                   </>
                 }
                 onSelect={() => onSelectPlace?.(row.place.id)}
                 onHover={(on) => onHoverPlace?.(on ? row.place.id : null)}
               >
+                {row.place.upcoming && (
+                  <span className="text-muted-foreground mt-0.5 w-fit rounded-sm border border-dashed px-1 py-0.5 text-xs leading-none font-medium">
+                    Opening soon
+                  </span>
+                )}
                 {row.note && (
                   <span className="text-muted-foreground line-clamp-2 block text-xs">
                     {row.note}
@@ -234,7 +288,7 @@ export function ShopConnections({
                     title={peerShop.name}
                     aside={
                       peer.recorded ? (
-                        <RecordedMarker />
+                        <ConfirmedMarker />
                       ) : (
                         <StrengthMeter strength={peer.strength} />
                       )
@@ -253,7 +307,7 @@ export function ShopConnections({
               type="button"
               variant="ghost"
               size="sm"
-              className="self-start"
+              className="self-start pointer-coarse:h-11"
               onClick={() => setExpanded(true)}
             >
               Show all {rows.length}

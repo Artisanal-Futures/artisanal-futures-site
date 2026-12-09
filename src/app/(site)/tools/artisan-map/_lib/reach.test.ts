@@ -10,7 +10,6 @@ import {
   HOW_TO_SHOP_PREDICATES,
   matchesHow,
   parseHow,
-  parseOnlineView,
   serializeHow,
 } from "./reach";
 import { mapShop } from "./test-shop";
@@ -90,17 +89,6 @@ describe("parseHow / serializeHow", () => {
       "visit",
       "ships",
     ]);
-  });
-});
-
-describe("parseOnlineView", () => {
-  it("reads each view and defaults to pins", () => {
-    assert.equal(parseOnlineView("panel"), "panel");
-    assert.equal(parseOnlineView("pins"), "pins");
-    assert.equal(parseOnlineView("coverage"), "coverage");
-    assert.equal(parseOnlineView("Panel"), "pins");
-    assert.equal(parseOnlineView(null), "pins");
-    assert.equal(parseOnlineView(undefined), "pins");
   });
 });
 

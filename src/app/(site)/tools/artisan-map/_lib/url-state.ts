@@ -1,11 +1,11 @@
 import type { BoundaryLayerId } from "./boundaries";
-import type { HowToShop, OnlineView } from "./reach";
+import type { HowToShop } from "./reach";
 import type { CollaborationTag } from "~/lib/constants/collaboration-tags";
 import { MAX_CATEGORY_LENGTH } from "~/lib/search/map-listing-types";
 
 import { parseBoundaryLayer } from "./boundaries";
 import { parseCollabTags } from "./collab";
-import { parseHow, parseOnlineView, serializeHow } from "./reach";
+import { parseHow, serializeHow } from "./reach";
 import { parseSectors } from "./sectors";
 
 /**
@@ -71,17 +71,19 @@ export type MapUrlState = {
   viewport: MapViewport | null;
   /** Detroit boundary overlay (`layer=council|neighborhoods|zip`). */
   layer: BoundaryLayerId | null;
-  /** How online-only shops are shown (`online=panel|pins|coverage`). */
-  online: OnlineView;
   /** Service-area circles (`areas=1`). */
   areas: boolean;
-  /** Geographic map or collaboration-themes view (`view=themes`). */
+  /**
+   * What the map area shows (`view=themes|shipping`, default the map). A
+   * legacy `online=coverage` link reads as `shipping`.
+   */
   view: MapView;
   /** Weakest collaboration link drawn in the themes view (`links=1..4`). */
   minLinkStrength: number;
 };
 
-export type MapView = "geo" | "themes";
+/** The map, the connections graph, or where shops ship. */
+export type MapView = "geo" | "themes" | "shipping";
 
 /** A map camera, in react-map-gl's `initialViewState` shape. */
 export type MapViewport = {
@@ -99,7 +101,7 @@ type SearchParamsLike = Pick<URLSearchParams, "get">;
 
 /**
  * The filter params "Clear filters" resets. The selection, the camera
- * (`lng`/`lat`/`zoom`) and the view params (`layer`, `online`, `areas`, `view`, `links`) are
+ * (`lng`/`lat`/`zoom`) and the view params (`layer`, `areas`, `view`, `links`) are
  * deliberately not filters and survive it. The legacy `visit` is cleared
  * along with `how`, which replaced it.
  */
@@ -187,9 +189,19 @@ export function viewportUpdates({
   };
 }
 
-/** `view=themes`; anything else (or absent) is the geographic map. */
+/** `view=themes|shipping`; anything else (or absent) is the geographic map. */
 export function parseMapView(raw: string | null | undefined): MapView {
-  return raw === "themes" ? "themes" : DEFAULT_MAP_VIEW;
+  return raw === "themes" || raw === "shipping" ? raw : DEFAULT_MAP_VIEW;
+}
+
+/**
+ * `view`, or for an old link without one, the retired `online=coverage`
+ * ships-to map as `shipping`. The other `online` values are ignored.
+ */
+function parseViewParam(sp: SearchParamsLike): MapView {
+  const view = sp.get("view");
+  if (view !== null) return parseMapView(view);
+  return sp.get("online") === "coverage" ? "shipping" : DEFAULT_MAP_VIEW;
 }
 
 /** `links=1..4` (whole numbers); anything else is the default. */
@@ -202,9 +214,12 @@ export function parseMinLinkStrength(raw: string | null | undefined): number {
     : DEFAULT_MIN_LINK_STRENGTH;
 }
 
-/** Updates that write the view; the default removes the param. */
+/**
+ * Updates that write the view; the default removes the param. Always drops
+ * the retired `online`, so a legacy link can't bring it back.
+ */
 export function viewUpdates(view: MapView): MapUrlUpdates {
-  return { view: view === DEFAULT_MAP_VIEW ? null : view };
+  return { view: view === DEFAULT_MAP_VIEW ? null : view, online: null };
 }
 
 /** Updates that write the minimum link strength; the default removes it. */
@@ -246,9 +261,8 @@ export function parseMapUrlState(
     place: shop ? null : place,
     viewport: parseViewport(sp),
     layer: parseBoundaryLayer(sp.get("layer")),
-    online: parseOnlineView(sp.get("online")),
     areas: sp.get("areas") === "1",
-    view: parseMapView(sp.get("view")),
+    view: parseViewParam(sp),
     minLinkStrength: parseMinLinkStrength(sp.get("links")),
   };
 }

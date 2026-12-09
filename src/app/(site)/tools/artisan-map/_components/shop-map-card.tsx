@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import type { MapShop } from "../_lib/types";
 import type { OpenMatchedItem } from "./matched-items";
 import type { CollaborationTag } from "~/lib/constants/collaboration-tags";
+import type { LatLng } from "~/lib/geo/distance";
 import type { MapShopMatch } from "~/lib/search/map-listing-types";
 import { shopPath } from "~/lib/seo/paths";
 import { cn } from "~/lib/utils";
@@ -34,6 +35,7 @@ import { OutboundLink } from "~/components/outbound-link";
 import { formatShipsTo } from "../_lib/reach";
 import { MatchedItems } from "./matched-items";
 import { SectorBadge } from "./sector-chips";
+import { ServiceAreaSummary } from "./service-area-summary";
 import { ShopAvatar } from "./shop-avatar";
 
 /** Prefix bare domains with https://; drop anything that isn't http(s). */
@@ -66,7 +68,7 @@ export type ShopMapCardChipFilters = {
 };
 
 const chipFocus =
-  "focus-visible:ring-ring/50 cursor-pointer outline-none focus-visible:ring-[3px]";
+  "focus-visible:outline-foreground cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:px-3";
 
 /** "Can offer" / "Looking for" tags, capped, with the rest as "+N". */
 function CollabTags({
@@ -94,7 +96,7 @@ function CollabTags({
       <ul className="flex flex-wrap gap-1" aria-label={label}>
         {shown.map((tag) => {
           const isActive = active?.includes(tag) ?? false;
-          const className = "rounded-full px-2 py-0 text-[11px] font-normal";
+          const className = "rounded-full px-2 py-0 text-xs font-normal";
           return (
             <li key={tag}>
               {interactive ? (
@@ -127,7 +129,7 @@ function CollabTags({
                 asChild
                 variant="outline"
                 className={cn(
-                  "text-muted-foreground rounded-full px-2 py-0 text-[11px] font-normal",
+                  "text-muted-foreground rounded-full px-2 py-0 text-xs font-normal",
                   chipFocus,
                 )}
               >
@@ -142,7 +144,7 @@ function CollabTags({
             ) : (
               <Badge
                 variant="outline"
-                className="text-muted-foreground rounded-full px-2 py-0 text-[11px] font-normal"
+                className="text-muted-foreground rounded-full px-2 py-0 text-xs font-normal"
               >
                 +{more} more
               </Badge>
@@ -181,16 +183,12 @@ function AttributeChip({
   );
 }
 
-/** How a customer gets the shop's work, beyond visiting its address. */
+/**
+ * How a customer gets the shop's work, beyond visiting its address. The
+ * service radius gets its own fuller line (`ServiceAreaSummary`).
+ */
 function reachLines(reach: MapShop["reach"]) {
   const lines: { icon: LucideIcon; text: string }[] = [];
-  const radius = reach.serviceRadiusMiles;
-  if (radius !== null) {
-    lines.push({
-      icon: Car,
-      text: `Serves within ${radius} ${radius === 1 ? "mile" : "miles"}`,
-    });
-  }
   const shipsTo = formatShipsTo(reach.shipsTo);
   if (shipsTo) lines.push({ icon: Package, text: shipsTo });
   if (reach.sellsOnline) lines.push({ icon: Globe, text: "Sells online" });
@@ -224,6 +222,12 @@ type ShopMapCardProps = {
   chipFilters?: ShopMapCardChipFilters;
   /** Rendered after the collaboration section, before contact links. */
   connections?: ReactNode;
+  /** "docked" is a floating card over the map; "sheet" sits in a bottom sheet that supplies the chrome. */
+  variant?: "docked" | "sheet";
+  /** Adds "No map location listed" near the address. */
+  notOnMapNote?: boolean;
+  /** The viewer's position from "Near me"; adds whether they're in the service area. */
+  userLocation?: LatLng | null;
   className?: string;
 };
 
@@ -236,6 +240,9 @@ export function ShopMapCard({
   onOpenItem,
   chipFilters,
   connections,
+  variant = "docked",
+  notOnMapNote = false,
+  userLocation = null,
   className,
 }: ShopMapCardProps) {
   const website = normalizeWebsite(shop.website);
@@ -243,6 +250,7 @@ export function ShopMapCard({
   const phone = blankToNull(shop.phone);
   const telHref = phone ? phoneHref(phone) : null;
   const reach = reachLines(shop.reach);
+  const radius = shop.reach.serviceRadiusMiles;
   const showOwner =
     !!shop.ownerName &&
     shop.ownerName.trim().toLowerCase() !== shop.name.trim().toLowerCase();
@@ -272,13 +280,14 @@ export function ShopMapCard({
     <article
       aria-label={shop.name}
       className={cn(
-        "bg-card text-card-foreground relative flex w-full flex-col gap-3 rounded-xl border p-4 text-left shadow-lg",
+        "bg-card text-card-foreground relative flex w-full flex-col gap-3 p-4 text-left",
+        variant === "docked" && "rounded-xl border shadow-lg",
         className,
       )}
     >
       <header className="flex items-center gap-3">
         <ShopAvatar shop={shop} size={56} />
-        <div className={cn("flex min-w-0 flex-1 flex-col", onClose && "pr-6")}>
+        <div className={cn("flex min-w-0 flex-1 flex-col", onClose && "pr-8")}>
           <h3 className="line-clamp-2 text-base leading-snug font-semibold text-balance">
             {shop.name}
           </h3>
@@ -295,7 +304,7 @@ export function ShopMapCard({
             size="icon-xs"
             aria-label="Close"
             onClick={onClose}
-            className="text-muted-foreground absolute top-2 right-2 size-7"
+            className="text-muted-foreground absolute top-1 right-1 size-9 pointer-coarse:size-11"
           >
             <X className="size-4" aria-hidden />
           </Button>
@@ -329,20 +338,75 @@ export function ShopMapCard({
           >
             <MapPin className="size-4 shrink-0" aria-hidden />
             <span className="truncate">
-              <span className="text-muted-foreground/70">
+              <span>
                 {shop.onlineOnly ? "Based near" : "Approximate area"} ·{" "}
               </span>
-              {shop.locality}
+              <span className="text-foreground">{shop.locality}</span>
             </span>
           </p>
         )
       )}
 
-      {reach.length > 0 && (
+      {notOnMapNote && (
+        <p className="text-muted-foreground text-sm">No map location listed</p>
+      )}
+
+      <div className="flex items-center gap-2">
+        {website && (
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="flex-1 pointer-coarse:h-11"
+          >
+            <OutboundLink
+              href={website}
+              track={{
+                shopId: shop.id,
+                target: "WEBSITE",
+                source: "ARTISAN_MAP",
+              }}
+            >
+              Website
+              <ExternalLink aria-hidden />
+              <span className="sr-only">(opens in a new tab)</span>
+            </OutboundLink>
+          </Button>
+        )}
+        <Button asChild size="sm" className="flex-1 pointer-coarse:h-11">
+          <Link href={shopPath(shop)}>View profile</Link>
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="pointer-coarse:size-11"
+          aria-label={`Copy link to ${shop.name} on the map`}
+          title="Copy link"
+          onClick={() => void copyLink()}
+        >
+          <Link2 aria-hidden />
+        </Button>
+      </div>
+
+      {(radius !== null || reach.length > 0) && (
         <ul
           aria-label="How to get their work"
           className="text-foreground flex flex-wrap gap-x-3 gap-y-1 text-sm"
         >
+          {radius !== null && (
+            <li className="flex basis-full items-start gap-1.5">
+              <Car
+                className="text-muted-foreground mt-0.5 size-4 shrink-0"
+                aria-hidden
+              />
+              <ServiceAreaSummary
+                shop={shop}
+                radiusMiles={radius}
+                userLocation={userLocation}
+              />
+            </li>
+          )}
           {reach.map(({ icon: Icon, text }) => (
             <li key={text} className="flex items-center gap-1.5">
               <Icon
@@ -394,7 +458,7 @@ export function ShopMapCard({
             </Badge>
             <Link
               href={`${shopPath(shop)}#collaborate`}
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 shrink-0 rounded-sm text-xs underline-offset-2 outline-none hover:underline focus-visible:ring-[3px]"
+              className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground inline-flex shrink-0 items-center rounded-sm text-xs underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:min-h-11"
             >
               Details
               <span className="sr-only">
@@ -427,7 +491,7 @@ export function ShopMapCard({
           {email && (
             <a
               href={`mailto:${email}`}
-              className="text-foreground hover:text-primary focus-visible:ring-ring/50 flex min-w-0 items-center gap-1.5 rounded-sm outline-none hover:underline focus-visible:ring-[3px]"
+              className="text-foreground hover:text-primary focus-visible:outline-foreground flex min-w-0 items-center gap-1.5 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:min-h-11"
             >
               <Mail
                 className="text-muted-foreground size-4 shrink-0"
@@ -440,7 +504,7 @@ export function ShopMapCard({
             (telHref ? (
               <a
                 href={telHref}
-                className="text-foreground hover:text-primary focus-visible:ring-ring/50 flex min-w-0 items-center gap-1.5 rounded-sm outline-none hover:underline focus-visible:ring-[3px]"
+                className="text-foreground hover:text-primary focus-visible:outline-foreground flex min-w-0 items-center gap-1.5 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:min-h-11"
               >
                 <Phone
                   className="text-muted-foreground size-4 shrink-0"
@@ -459,38 +523,6 @@ export function ShopMapCard({
             ))}
         </div>
       )}
-
-      <div className="flex items-center gap-2 pt-1">
-        {website && (
-          <Button asChild variant="outline" size="sm" className="flex-1">
-            <OutboundLink
-              href={website}
-              track={{
-                shopId: shop.id,
-                target: "WEBSITE",
-                source: "ARTISAN_MAP",
-              }}
-            >
-              Website
-              <ExternalLink aria-hidden />
-              <span className="sr-only">(opens in a new tab)</span>
-            </OutboundLink>
-          </Button>
-        )}
-        <Button asChild size="sm" className="flex-1">
-          <Link href={shopPath(shop)}>View profile</Link>
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Copy link to ${shop.name} on the map`}
-          title="Copy link"
-          onClick={() => void copyLink()}
-        >
-          <Link2 aria-hidden />
-        </Button>
-      </div>
 
       {pager && (
         // Footer, not header: the popup sits above the pin and the mobile
@@ -513,6 +545,7 @@ export function ShopMapCard({
             type="button"
             variant="ghost"
             size="icon-xs"
+            className="pointer-coarse:size-11"
             aria-label="Previous shop at this location"
             onClick={pager.onPrev}
           >
@@ -528,6 +561,7 @@ export function ShopMapCard({
             type="button"
             variant="ghost"
             size="icon-xs"
+            className="pointer-coarse:size-11"
             aria-label="Next shop at this location"
             onClick={pager.onNext}
           >

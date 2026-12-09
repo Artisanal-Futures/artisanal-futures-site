@@ -82,7 +82,7 @@ type SectorChipsProps = {
 };
 
 const chipClass =
-  "focus-visible:ring-ring/50 focus-visible:border-ring inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px]";
+  "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:h-11 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap transition-colors pointer-coarse:px-3";
 
 /**
  * Sector filter that doubles as the pin colour legend. From "All", the first
@@ -111,7 +111,8 @@ export function SectorChips({
     0,
   );
 
-  if (visible.length === 0) return null;
+  // One sector (or none) filters nothing, so the row adds no choice.
+  if (visible.length < 2) return null;
 
   return (
     <div
@@ -138,7 +139,7 @@ export function SectorChips({
         )}
       >
         All
-        <span className="text-muted-foreground tabular-nums">{allCount}</span>
+        <span className="text-foreground/80 tabular-nums">{allCount}</span>
       </button>
 
       {visible.map((sector) => {
@@ -175,12 +176,7 @@ export function SectorChips({
           >
             <SectorDot sector={sector.slug} muted={isOff} />
             {sector.shortName}
-            <span
-              className={cn(
-                "text-muted-foreground tabular-nums",
-                count === 0 && "opacity-60",
-              )}
-            >
+            <span className={cn("text-muted-foreground tabular-nums")}>
               {count}
             </span>
           </button>

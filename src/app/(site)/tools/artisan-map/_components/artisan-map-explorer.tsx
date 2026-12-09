@@ -1,5 +1,7 @@
 "use client";
 
+import "./artisan-map.css";
+
 import {
   useCallback,
   useEffect,
@@ -14,12 +16,13 @@ import { useDebouncedCallback } from "use-debounce";
 
 import type { BoundaryLayerId } from "../_lib/boundaries";
 import type { LatLng } from "../_lib/map-stats";
-import type { HowToShop, OnlineView } from "../_lib/reach";
+import type { HowToShop } from "../_lib/reach";
 import type { RelatedPeer } from "../_lib/related";
 import type { MapShop } from "../_lib/types";
 import type { MapUrlUpdates, MapView, MapViewport } from "../_lib/url-state";
 import type { ArtisanMapApi } from "./artisan-map";
 import type { MapCategoryTree } from "./category-filter";
+import type { SheetSnap } from "./map-bottom-sheet";
 import type { MapListingTarget } from "./map-listing-dialog";
 import type { OpenMatchedItem } from "./matched-items";
 import type { ShopPlaceRow } from "./shop-connections";
@@ -43,6 +46,7 @@ import {
   DrawerTitle,
 } from "~/components/ui/drawer";
 import { Separator } from "~/components/ui/separator";
+import { TooltipProvider } from "~/components/ui/tooltip";
 
 import { groupCoLocatedShops } from "../_lib/co-located";
 import {
@@ -62,7 +66,7 @@ import {
   rankShopsByMatch,
 } from "../_lib/listing-search";
 import { computeMapStats, distanceMiles } from "../_lib/map-stats";
-import { DEFAULT_ONLINE_VIEW, parseHow } from "../_lib/reach";
+import { parseHow } from "../_lib/reach";
 import {
   buildRelatedness,
   categoryParentsFromTree,
@@ -88,22 +92,27 @@ import {
   viewportUpdates,
   viewUpdates,
 } from "../_lib/url-state";
-import { ArrangeByControl } from "./arrange-by-control";
 import { ArtisanMapLazy } from "./artisan-map-lazy";
 import { CategoryList } from "./category-filter";
 import { CollabFilterPanel } from "./collab-filter";
 import { HowToShopFilter } from "./how-to-shop-filter";
 import { MapAbout } from "./map-about";
+import {
+  MapBottomSheet,
+  sheetHeightFor,
+  useViewportHeight,
+} from "./map-bottom-sheet";
 import { MapListingDialog } from "./map-listing-dialog";
 import { useMapSectors } from "./map-sectors-context";
 import { AttributeChecklist, MapSidebar, SearchBox } from "./map-sidebar";
+import { focusTarget, MapSkipLinks } from "./map-skip-links";
 import { MapStatsBar } from "./map-stats-bar";
-import { OnlineOnlyPanel } from "./online-only-panel";
 import {
   CoverageEmptyNote,
   CoverageFocusChip,
-  OnlineViewControl,
-} from "./online-view-control";
+  MapViewControl,
+} from "./map-view-control";
+import { NotOnMapTray } from "./not-on-map-tray";
 import { PlaceMapCard } from "./place-map-card";
 import { SectorChips } from "./sector-chips";
 import { ShopConnections } from "./shop-connections";
@@ -117,12 +126,23 @@ import { usePrefersReducedMotion } from "./use-reduced-motion";
 // ---------------------------------------------------------------------------
 
 const DESKTOP_QUERY = "(min-width: 768px)";
+const DOCK_QUERY = "(min-width: 1080px)";
 
 /** Wait for the camera to settle before rewriting `lng`/`lat`/`zoom`. */
 const VIEWPORT_URL_DEBOUNCE_MS = 400;
 
-/** Map width the desktop online-only panel covers (300px card + its offset). */
-const ONLINE_PANEL_WIDTH = 310;
+/** Width of the desktop card docked over the map. */
+const DOCKED_CARD_WIDTH = 320;
+/**
+ * Map width the docked card covers: the card, the right rail beside it
+ * (`right-[5.5rem]`, 88px: wide enough for the "Show all" button) and a gap.
+ */
+const DOCKED_CARD_INSET = DOCKED_CARD_WIDTH + 88 + 12;
+
+/** Targets of the skip links, the tray and the list drawer. */
+const MAP_AREA_ID = "artisan-map-area";
+const LIST_ID = "map-artisan-list";
+const UNLOCATED_ID = "map-list-unlocated";
 
 /** Arcs drawn from the selected shop at most; its card lists the rest. */
 const MAX_MAP_CONNECTIONS = 12;
@@ -131,20 +151,26 @@ const NO_PEERS: RelatedPeer[] = [];
 const NO_PLACE_IDS: string[] = [];
 const NO_CONNECTIONS: MapConnectionsPayload = { connections: [], places: [] };
 
-function subscribeDesktop(cb: () => void) {
-  const mql = window.matchMedia(DESKTOP_QUERY);
-  mql.addEventListener("change", cb);
-  return () => mql.removeEventListener("change", cb);
+function useMediaQuery(query: string, serverValue: boolean) {
+  return useSyncExternalStore(
+    (cb) => {
+      const mql = window.matchMedia(query);
+      mql.addEventListener("change", cb);
+      return () => mql.removeEventListener("change", cb);
+    },
+    () => window.matchMedia(query).matches,
+    () => serverValue,
+  );
 }
 
 /** True at the `md` breakpoint and up. Server/hydration snapshot is `true`. */
-function useIsDesktop() {
-  return useSyncExternalStore(
-    subscribeDesktop,
-    () => window.matchMedia(DESKTOP_QUERY).matches,
-    () => true,
-  );
-}
+const useIsDesktop = () => useMediaQuery(DESKTOP_QUERY, true);
+
+/**
+ * Wide enough to dock the card beside the map and still leave a usable map.
+ * Narrower windows (tablets, small laptops) use the bottom sheet instead.
+ */
+const useCanDock = () => useMediaQuery(DOCK_QUERY, true);
 
 // ---------------------------------------------------------------------------
 // Component
@@ -160,6 +186,7 @@ export function ArtisanMapExplorer({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const isDesktop = useIsDesktop();
+  const canDock = useCanDock();
   const reducedMotion = usePrefersReducedMotion();
 
   const allSectors = useMapSectors();
@@ -169,8 +196,7 @@ export function ArtisanMapExplorer({
   );
 
   const urlState = parseMapUrlState(searchParams, sectorSlugs);
-  const { query, collab, category, layer, online, areas, minLinkStrength } =
-    urlState;
+  const { query, collab, category, layer, areas, minLinkStrength } = urlState;
   // List params are re-parsed from their raw strings so their identity (and
   // the filtering below) only changes with them, not with `?shop=`.
   const howKey = urlState.how.join(",");
@@ -202,6 +228,8 @@ export function ArtisanMapExplorer({
   /** A row in the card's connections list, highlighted on the map. */
   const [hoveredPeerId, setHoveredPeerId] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
+  const [sheetSnap, setSheetSnap] = useState<SheetSnap>("peek");
+  const viewportHeight = useViewportHeight();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [userLocation, setUserLocation] = useState<LatLng | null>(null);
@@ -217,7 +245,13 @@ export function ArtisanMapExplorer({
     urlState.view === "themes" ? "shown" : null,
   );
   const view: MapView =
-    themesPhase === "entering" || themesPhase === "shown" ? "themes" : "geo";
+    themesPhase === "entering" || themesPhase === "shown"
+      ? "themes"
+      : urlState.view === "shipping"
+        ? "shipping"
+        : "geo";
+  /** Shipping, once the graph (if it was up) has gone. */
+  const coverage = view === "shipping" && themesPhase === null;
   const mapApiRef = useRef<ArtisanMapApi | null>(null);
 
   /**
@@ -311,6 +345,11 @@ export function ArtisanMapExplorer({
   });
   const { connections: recorded, places } =
     recordedQuery.data ?? NO_CONNECTIONS;
+  // Shared-interest links still work without the recorded ones.
+  const recordedUnavailable = recordedQuery.isError;
+  const retryRecorded = () => {
+    void recordedQuery.refetch();
+  };
   const placesById = useMemo(
     () => new Map(places.map((place) => [place.id, place])),
     [places],
@@ -363,19 +402,18 @@ export function ArtisanMapExplorer({
     [filtered, selectedId],
   );
 
-  // Shops that ship or sell online with no place to visit (see `onlineOnly`).
-  const onlineOnlyShops = useMemo(
-    () => filtered.filter((shop) => shop.onlineOnly),
-    [filtered],
+  /** Whether the map draws `shop` (the shipping view draws no pins). */
+  const hasPin = useCallback(
+    (shop: MapShop) => shop.location !== null && !coverage,
+    [coverage],
   );
 
-  /** Whether the map draws `shop`, given the online-only view. */
-  const hasPin = useCallback(
-    (shop: MapShop) =>
-      shop.location !== null &&
-      online !== "coverage" &&
-      !(online === "panel" && shop.onlineOnly),
-    [online],
+  // The sidebar's "Location not listed" group, which the tray opens.
+  const unlocatedCount = useMemo(
+    () =>
+      filtered.filter((shop) => shop.location === null && !shop.onlineOnly)
+        .length,
+    [filtered],
   );
 
   // Storefronts sharing one pin; the card pages through them.
@@ -407,8 +445,12 @@ export function ArtisanMapExplorer({
     (id: string | null) => {
       setSelectedId(id);
       setSelectedPlaceId(null);
-      // The hovered row belongs to the card being replaced.
+      // Hover belongs to the pointer before the selection; the hovered row
+      // belongs to the card being replaced.
+      setHoveredId(null);
+      setHoveredPlaceId(null);
       setHoveredPeerId(null);
+      if (!id) setSheetSnap("peek");
       updateUrl(selectionUpdates({ shop: id }));
     },
     [updateUrl],
@@ -418,8 +460,10 @@ export function ArtisanMapExplorer({
     (id: string | null) => {
       setSelectedPlaceId(id);
       setSelectedId(null);
+      setHoveredId(null);
       setHoveredPeerId(null);
       setHoveredPlaceId(null);
+      if (!id) setSheetSnap("peek");
       updateUrl(selectionUpdates({ place: id }));
     },
     [updateUrl],
@@ -504,25 +548,19 @@ export function ArtisanMapExplorer({
     [updateUrl],
   );
 
-  const setOnline = useCallback(
-    (next: OnlineView) =>
-      updateUrl({ online: next === DEFAULT_ONLINE_VIEW ? null : next }),
-    [updateUrl],
-  );
-
   const setView = useCallback(
     (next: MapView) => {
       if (next === "themes") {
         setThemesPhase("entering");
-      } else {
+      } else if (themesPhase) {
         // Frame results filtered meanwhile first, so nodes return to the
         // pins as the map will show them.
         mapApiRef.current?.fitToResults();
-        setThemesPhase((phase) => (phase ? "exiting" : null));
+        setThemesPhase("exiting");
       }
       updateUrl(viewUpdates(next));
     },
-    [updateUrl],
+    [themesPhase, updateUrl],
   );
 
   const handleThemesExited = useCallback(
@@ -549,7 +587,7 @@ export function ArtisanMapExplorer({
         positions.set(shop.id, mapApi.project(shop.location));
       }
     }
-    if (online !== "coverage") {
+    if (!coverage) {
       for (const place of places) {
         if (place.location) {
           positions.set(placeKey(place.id), mapApi.project(place.location));
@@ -557,20 +595,10 @@ export function ArtisanMapExplorer({
       }
     }
     return positions;
-  }, [filtered, hasPin, online, places]);
+  }, [filtered, hasPin, coverage, places]);
 
   const setAreas = useCallback(
     (on: boolean) => updateUrl({ areas: on ? "1" : null }),
-    [updateUrl],
-  );
-
-  /** "See where they ship": the ships-to map, narrowed to one shop. */
-  const showShipping = useCallback(
-    (id: string) => {
-      setSelectedId(id);
-      setSelectedPlaceId(null);
-      updateUrl({ online: "coverage", ...selectionUpdates({ shop: id }) });
-    },
     [updateUrl],
   );
 
@@ -634,6 +662,27 @@ export function ArtisanMapExplorer({
     [selectShop],
   );
 
+  const listDrawerRef = useRef<HTMLDivElement>(null);
+  /** Where focus lands when the phone's list drawer opens, if anywhere. */
+  const listFocusRef = useRef<"list" | "unlocated" | null>(null);
+  const openList = useCallback((focus: "list" | "unlocated" | null) => {
+    listFocusRef.current = focus;
+    setListOpen(true);
+  }, []);
+
+  /** The tray: the list's "Location not listed" group. */
+  const showUnlocated = () => {
+    if (isDesktop) {
+      focusTarget(
+        sidebarRef.current?.querySelector<HTMLElement>(`#${UNLOCATED_ID}`) ??
+          null,
+        true,
+      );
+    } else {
+      openList("unlocated");
+    }
+  };
+
   const openItem = useCallback<OpenMatchedItem>((item, shop) => {
     setListing({ kind: item.kind, id: item.id, shop });
     setListingOpen(true);
@@ -648,8 +697,10 @@ export function ArtisanMapExplorer({
     onToggleNeed: (tag) => toggleNeed(tag, !needs.includes(tag)),
   };
 
-  /** One card for the popup, the sidebar row and the mobile sheet. */
-  const renderShopCard = (shop: MapShop, className?: string) => {
+  type CardVariant = "docked" | "sheet";
+
+  /** One card for the docked panel, the themes view and the phone sheet. */
+  const renderShopCard = (shop: MapShop, variant: CardVariant) => {
     const { peers, hidden } = visiblePeers(relatedness, shop.id, filteredIds);
     const shopPlaces = (relatedness.placesByShop.get(shop.id) ?? []).flatMap(
       (link): ShopPlaceRow[] => {
@@ -660,6 +711,9 @@ export function ArtisanMapExplorer({
     return (
       <ShopMapCard
         shop={shop}
+        variant={variant}
+        notOnMapNote={shop.location === null}
+        userLocation={userLocation}
         onClose={() => selectShop(null)}
         pager={pagerFor(shop)}
         match={matches?.get(shop.id)}
@@ -677,30 +731,51 @@ export function ArtisanMapExplorer({
             places={shopPlaces}
             onSelectPlace={selectPlace}
             onHoverPlace={setHoveredPlaceId}
+            recordedUnavailable={recordedUnavailable}
+            onRetryRecorded={retryRecorded}
           />
         }
-        className={className}
       />
     );
   };
 
-  /** A place's card: the map popup, the docked themes card, the mobile sheet. */
-  const renderPlaceCard = (place: MapPlacePin, className?: string) => {
+  const renderPlaceCard = (place: MapPlacePin, variant: CardVariant) => {
     const { peers, hidden } = placePeers(relatedness, place.id, filteredIds);
     return (
       <PlaceMapCard
         key={place.id}
         place={place}
+        variant={variant}
+        notOnMapNote={place.location === null}
         peers={peers}
         hidden={hidden}
         shopsById={shopsById}
         onSelectShop={selectShop}
         onHoverShop={setHoveredPeerId}
         onClose={() => selectPlace(null)}
-        className={className}
       />
     );
   };
+
+  /** The selection's card, wherever it shows; null with nothing selected. */
+  const renderSelectionCard = (variant: CardVariant) =>
+    selectedShop
+      ? renderShopCard(selectedShop, variant)
+      : selectedPlace
+        ? renderPlaceCard(selectedPlace, variant)
+        : null;
+  const selectionName = selectedShop?.name ?? selectedPlace?.name ?? null;
+
+  // Wide windows dock the card over the map's right side (the themes graph docks
+  // its own); phones, tablets and small laptops get a bottom sheet instead.
+  const dockedOpen = canDock && view !== "themes" && selectionName !== null;
+  const sheetOpen = !canDock && selectionName !== null;
+  const sheetHeight = sheetOpen ? sheetHeightFor(sheetSnap, viewportHeight) : 0;
+
+  // Only a choice between several sectors earns the phone's chip row.
+  const sectorsWithShops = [...sectorTotals.values()].filter(
+    (count) => count > 0,
+  ).length;
 
   const categoryFilter = {
     tree: categoryTree,
@@ -750,331 +825,342 @@ export function ArtisanMapExplorer({
     onHoverShop: setHoveredId,
     hasPin,
   };
-  // The themes view docks the selected card on desktop, so the sidebar
-  // doesn't expand it inline as well.
+  // Every shop is a node in the themes view.
   const themesHasCard = useCallback(() => true, []);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <MapStatsBar
-        stats={stats}
-        sectorCounts={sectorCounts}
-        selectedSectors={sectors}
-        onPickSector={pickSector}
-        attributeCounts={attributeCounts}
-        selectedAttributes={attributes}
-        onToggleAttribute={toggleAttribute}
-        getShareUrl={getShareUrl}
-        onOpenAbout={() => setAboutOpen(true)}
-      />
-
-      <MapAbout
-        open={aboutOpen}
-        onOpenChange={setAboutOpen}
-        isDesktop={isDesktop}
-        shops={shops}
-        filteredShops={filtered}
-        hasFilters={hasFilters}
-      />
-
-      {listing && (
-        <MapListingDialog
-          listing={listing}
-          open={listingOpen}
-          onOpenChange={setListingOpen}
+    <TooltipProvider delayDuration={300}>
+      <div className="artisan-map-focus relative flex min-h-0 flex-1 flex-col">
+        <MapSkipLinks
+          mapTargetId={MAP_AREA_ID}
+          listTargetId={LIST_ID}
+          onSkipToList={isDesktop ? undefined : () => openList("list")}
         />
-      )}
 
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        {/* Desktop sidebar */}
-        <aside
-          ref={sidebarRef}
-          aria-label="Artisan list and filters"
-          className="bg-background hidden w-[380px] shrink-0 flex-col border-r md:flex"
-        >
-          <MapSidebar
-            {...sidebarProps}
-            onSelectShop={selectShop}
-            hasPin={view === "themes" ? themesHasCard : hasPin}
-            inlineCard
-            toggleSelected
-            renderCard={(shop) => renderShopCard(shop)}
-          />
-        </aside>
+        <MapStatsBar
+          stats={stats}
+          sectorCounts={sectorCounts}
+          selectedSectors={sectors}
+          onPickSector={pickSector}
+          attributeCounts={attributeCounts}
+          selectedAttributes={attributes}
+          onToggleAttribute={toggleAttribute}
+          getShareUrl={getShareUrl}
+          onOpenAbout={() => setAboutOpen(true)}
+        />
 
-        {/* Mobile search bar */}
-        <div className="bg-background flex shrink-0 items-center gap-2 border-b p-2 md:hidden">
-          <SearchBox
-            value={query}
-            onChange={setQuery}
-            placeholder="Products, services, shops…"
-            className="flex-1"
+        <MapAbout
+          open={aboutOpen}
+          onOpenChange={setAboutOpen}
+          isDesktop={isDesktop}
+          shops={shops}
+          filteredShops={filtered}
+          hasFilters={hasFilters}
+        />
+
+        {listing && (
+          <MapListingDialog
+            listing={listing}
+            open={listingOpen}
+            onOpenChange={setListingOpen}
           />
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setFiltersOpen(true)}
-            aria-label={
-              activeFilterCount > 0
-                ? `Filters, ${activeFilterCount} active`
-                : "Filters"
-            }
+        )}
+
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          {/* Desktop sidebar; on phones the list lives in a drawer instead,
+              so its ids stay unique. */}
+          {isDesktop && (
+            <aside
+              ref={sidebarRef}
+              aria-label="Artisan list and filters"
+              className="bg-background hidden w-[380px] shrink-0 flex-col border-r md:flex"
+            >
+              <MapSidebar
+                {...sidebarProps}
+                onSelectShop={selectShop}
+                hasPin={view === "themes" ? themesHasCard : hasPin}
+                toggleSelected
+              />
+            </aside>
+          )}
+
+          {/* Phone: search and filters */}
+          <div className="bg-background flex shrink-0 items-center gap-2 border-b p-2 md:hidden">
+            <SearchBox
+              value={query}
+              onChange={setQuery}
+              placeholder="Products, services, shops…"
+              className="flex-1 pointer-coarse:h-11"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setFiltersOpen(true)}
+              aria-label={
+                activeFilterCount > 0
+                  ? `Filters, ${activeFilterCount} active`
+                  : "Filters"
+              }
+              className="pointer-coarse:h-11"
+            >
+              <SlidersHorizontal aria-hidden />
+              Filters
+              {activeFilterCount > 0 && (
+                <Badge className="h-5 min-w-5 px-1.5">
+                  {activeFilterCount}
+                </Badge>
+              )}
+            </Button>
+          </div>
+
+          {/* Phone: sector chips, one swipeable row, when there's a choice */}
+          {sectorsWithShops >= 2 && (
+            <div className="bg-background shrink-0 border-b px-2 py-1.5 md:hidden">
+              <SectorChips
+                layout="scroll"
+                selected={sectors}
+                onChange={setSectors}
+                counts={sectorCounts}
+                totals={sectorTotals}
+              />
+            </div>
+          )}
+
+          {/* Map area: view switch first, then the map and its rail, then
+              the selection card and the tray, as they read on screen. */}
+          <div
+            id={MAP_AREA_ID}
+            tabIndex={-1}
+            aria-label="Map"
+            role="region"
+            className="@container relative min-h-0 min-w-0 flex-1"
           >
-            <SlidersHorizontal aria-hidden />
-            Filters
-            {activeFilterCount > 0 && (
-              <Badge className="h-5 min-w-5 px-1.5">{activeFilterCount}</Badge>
+            {!sheetOpen && (
+              <div className="pointer-events-none absolute top-3 left-3 z-10 flex max-w-[calc(100%-4.5rem)] flex-col items-start gap-2 pointer-coarse:max-w-[calc(100%-5.25rem)]">
+                <MapViewControl
+                  value={view}
+                  onChange={setView}
+                  className="pointer-events-auto max-w-full"
+                />
+                {coverage && selectedShop && (
+                  <CoverageFocusChip
+                    shop={selectedShop}
+                    onShowAll={() => selectShop(null)}
+                    className="pointer-events-auto"
+                  />
+                )}
+                {coverage &&
+                  !selectedShop &&
+                  !filtered.some((s) => s.reach.shipsTo !== "NONE") && (
+                    <CoverageEmptyNote className="pointer-events-auto" />
+                  )}
+              </div>
             )}
-          </Button>
-        </div>
 
-        {/* Mobile sector chips: always visible, one swipeable row */}
-        <div className="bg-background shrink-0 border-b px-2 py-1.5 md:hidden">
-          <SectorChips
-            layout="scroll"
-            selected={sectors}
-            onChange={setSectors}
-            counts={sectorCounts}
-            totals={sectorTotals}
-          />
-        </div>
-
-        {/* Map */}
-        <div className="relative min-h-0 min-w-0 flex-1">
-          <ArtisanMapLazy
-            shops={filtered}
-            selectedShopId={selectedShop?.id ?? null}
-            hoveredShopId={hoveredId}
-            onSelectShop={selectShop}
-            onHoverShop={setHoveredId}
-            onUserLocationChange={setUserLocation}
-            initialViewport={initialViewport}
-            onViewportChange={writeViewport}
-            boundaryLayer={layer}
-            onBoundaryLayerChange={setLayer}
-            onlineView={online}
-            serviceAreas={areas}
-            rightInset={
-              online === "panel" && onlineOnlyShops.length > 0 && isDesktop
-                ? ONLINE_PANEL_WIDTH
-                : 0
-            }
-            onServiceAreasChange={setAreas}
-            focusPeers={focusPeers}
-            highlightedPeerId={hoveredPeerId}
-            places={places}
-            selectedPlaceId={selectedPlace?.id ?? null}
-            hoveredPlaceId={hoveredPlaceId}
-            onSelectPlace={selectPlace}
-            onHoverPlace={setHoveredPlaceId}
-            focusPlaceIds={focusPlaceIds}
-            renderPlacePopup={(place) =>
-              renderPlaceCard(
-                place,
-                "max-h-[min(24rem,50dvh)] w-[300px] overflow-y-auto overscroll-contain",
-              )
-            }
-            onMapApiChange={handleMapApiChange}
-            suspended={themesPhase !== null}
-            showPopup={isDesktop}
-            renderPopup={(shop) =>
-              renderShopCard(
-                shop,
-                "max-h-[min(24rem,50dvh)] w-[300px] overflow-y-auto overscroll-contain",
-              )
-            }
-          />
-
-          {themesPhase && (
-            <ThemesGraphLazy
+            <ArtisanMapLazy
               shops={filtered}
-              relatedness={relatedness}
               selectedShopId={selectedShop?.id ?? null}
-              hoveredShopId={hoveredId ?? hoveredPeerId}
+              hoveredShopId={hoveredId}
               onSelectShop={selectShop}
               onHoverShop={setHoveredId}
+              onUserLocationChange={setUserLocation}
+              initialViewport={initialViewport}
+              onViewportChange={writeViewport}
+              boundaryLayer={layer}
+              onBoundaryLayerChange={setLayer}
+              coverage={coverage}
+              serviceAreas={areas}
+              rightInset={dockedOpen ? DOCKED_CARD_INSET : 0}
+              bottomInset={sheetHeight}
+              controlsHidden={sheetOpen}
+              onServiceAreasChange={setAreas}
+              focusPeers={focusPeers}
+              highlightedPeerId={hoveredPeerId}
               places={places}
               selectedPlaceId={selectedPlace?.id ?? null}
               hoveredPlaceId={hoveredPlaceId}
               onSelectPlace={selectPlace}
               onHoverPlace={setHoveredPlaceId}
-              minStrength={minLinkStrength}
-              onMinStrengthChange={setMinLinkStrength}
-              getGeoPositions={getGeoPositions}
-              reducedMotion={reducedMotion}
-              phase={themesPhase}
-              onExited={handleThemesExited}
-              renderCard={
-                isDesktop ? (shop) => renderShopCard(shop) : undefined
-              }
-              renderPlaceCard={
-                isDesktop ? (place) => renderPlaceCard(place) : undefined
-              }
+              focusPlaceIds={focusPlaceIds}
+              onMapApiChange={handleMapApiChange}
+              suspended={themesPhase !== null}
             />
-          )}
 
-          {/* Desktop: the online-only panel runs down the right edge, beside
-              the map controls, clear of the legend at the bottom left. */}
-          {view === "geo" &&
-            online === "panel" &&
-            onlineOnlyShops.length > 0 &&
-            isDesktop && (
-              <div className="pointer-events-none absolute inset-y-3 right-14 z-10 flex flex-col items-end">
-                <OnlineOnlyPanel
-                  shops={onlineOnlyShops}
-                  isDesktop
-                  selectedShopId={selectedShop?.id ?? null}
-                  onSelectShop={selectShop}
-                  onShowShipping={showShipping}
-                  className="pointer-events-auto max-h-[calc(100%-2rem)]"
-                />
+            {themesPhase && (
+              <ThemesGraphLazy
+                shops={filtered}
+                relatedness={relatedness}
+                selectedShopId={selectedShop?.id ?? null}
+                hoveredShopId={hoveredId ?? hoveredPeerId}
+                onSelectShop={selectShop}
+                onHoverShop={setHoveredId}
+                places={places}
+                selectedPlaceId={selectedPlace?.id ?? null}
+                hoveredPlaceId={hoveredPlaceId}
+                onSelectPlace={selectPlace}
+                onHoverPlace={setHoveredPlaceId}
+                minStrength={minLinkStrength}
+                onMinStrengthChange={setMinLinkStrength}
+                getGeoPositions={getGeoPositions}
+                reducedMotion={reducedMotion}
+                phase={themesPhase}
+                onExited={handleThemesExited}
+                recordedUnavailable={recordedUnavailable}
+                onRetryRecorded={retryRecorded}
+                renderCard={
+                  canDock ? (shop) => renderShopCard(shop, "docked") : undefined
+                }
+                renderPlaceCard={
+                  canDock
+                    ? (place) => renderPlaceCard(place, "docked")
+                    : undefined
+                }
+              />
+            )}
+
+            {/* Desktop: the selection's card, docked beside the rail; below
+                the view switch when the map is too narrow for both. */}
+            {dockedOpen && (
+              <div
+                className="pointer-events-none absolute inset-y-3 right-[5.5rem] z-20 flex max-w-[calc(100%-6.5rem)] flex-col @max-[44rem]:top-[4.5rem] pointer-coarse:right-24"
+                style={{ width: DOCKED_CARD_WIDTH }}
+              >
+                <div className="pointer-events-auto max-h-full overflow-y-auto overscroll-contain rounded-xl">
+                  {renderSelectionCard("docked")}
+                </div>
               </div>
             )}
 
-          {/* Top-left: map or connections, then the online-only view switch
-              (Phase 1 comparison) and what that view adds. The online
-              controls step aside in the connections view; their URL state
-              stays. */}
-          <div className="pointer-events-none absolute inset-y-3 left-3 z-10 flex max-w-[calc(100%-4.5rem)] flex-col items-start gap-2">
-            <ArrangeByControl
-              value={view}
-              onChange={setView}
-              className="pointer-events-auto"
-            />
-            {view === "geo" && (
-              <OnlineViewControl
-                value={online}
-                onChange={setOnline}
-                className="pointer-events-auto"
-              />
-            )}
-            {view === "geo" &&
-              online === "panel" &&
-              onlineOnlyShops.length > 0 &&
-              !isDesktop && (
-                <OnlineOnlyPanel
-                  shops={onlineOnlyShops}
-                  isDesktop={isDesktop}
-                  selectedShopId={selectedShop?.id ?? null}
-                  onSelectShop={selectShop}
-                  onShowShipping={showShipping}
-                  className="pointer-events-auto"
-                />
-              )}
-            {view === "geo" && online === "coverage" && selectedShop && (
-              <CoverageFocusChip
-                shop={selectedShop}
-                onShowAll={() => selectShop(null)}
-                className="pointer-events-auto"
-              />
-            )}
-            {view === "geo" &&
-              online === "coverage" &&
-              !selectedShop &&
-              !filtered.some((s) => s.reach.shipsTo !== "NONE") && (
-                <CoverageEmptyNote className="pointer-events-auto" />
-              )}
-          </div>
-
-          {/* Mobile: selected shop (or place) bottom sheet */}
-          {selectedShop ? (
-            <div className="absolute inset-x-3 bottom-3 z-20 max-h-[70%] overflow-y-auto rounded-xl md:hidden">
-              {renderShopCard(selectedShop)}
-            </div>
-          ) : selectedPlace ? (
-            <div className="absolute inset-x-3 bottom-3 z-20 max-h-[70%] overflow-y-auto rounded-xl md:hidden">
-              {renderPlaceCard(selectedPlace)}
-            </div>
-          ) : (
-            <Button
-              type="button"
-              onClick={() => setListOpen(true)}
-              className="absolute bottom-9 left-1/2 z-10 -translate-x-1/2 rounded-full shadow-lg md:hidden"
-            >
-              <List aria-hidden />
-              List ({filtered.length})
-            </Button>
-          )}
-        </div>
-
-        {/* Mobile: list drawer */}
-        <Drawer open={listOpen} onOpenChange={setListOpen}>
-          <DrawerContent className="h-[80dvh] max-h-[80dvh]">
-            <DrawerHeader className="pb-2">
-              <DrawerTitle>Artisans</DrawerTitle>
-              <DrawerDescription className="sr-only">
-                Browse artisans and select one to see it on the map.
-              </DrawerDescription>
-            </DrawerHeader>
-            <MapSidebar
-              {...sidebarProps}
-              onSelectShop={selectFromDrawer}
-              hideControls
-            />
-          </DrawerContent>
-        </Drawer>
-
-        {/* Mobile: filters drawer */}
-        <Drawer open={filtersOpen} onOpenChange={setFiltersOpen}>
-          <DrawerContent>
-            <DrawerHeader className="pb-2">
-              <DrawerTitle>Filter artisans</DrawerTitle>
-              <DrawerDescription>
-                Choose how to shop, categories, artisan attributes, and
-                collaborators.
-              </DrawerDescription>
-            </DrawerHeader>
-            <div
-              data-vaul-no-drag
-              className="min-h-0 flex-1 overflow-y-auto px-2"
-            >
-              <HowToShopFilter
-                selected={how}
-                onChange={setHow}
-                counts={howCounts}
-                className="px-2 pb-2"
-              />
-              <Separator className="my-2" />
-              <h3 className="text-muted-foreground px-2 pt-3 pb-1 text-xs font-semibold tracking-wide uppercase">
-                Category
-              </h3>
-              <CategoryList {...categoryFilter} />
-              <Separator className="my-2" />
-              <h3 className="text-muted-foreground px-2 pt-1 pb-1 text-xs font-semibold tracking-wide uppercase">
-                Attributes
-              </h3>
-              <AttributeChecklist
-                selected={attributes}
-                onToggle={toggleAttribute}
-                counts={attributeCounts}
-              />
-              <Separator className="my-2" />
-              <h3 className="text-muted-foreground px-2 pt-1 pb-1 text-xs font-semibold tracking-wide uppercase">
-                Collaborate
-              </h3>
-              <CollabFilterPanel {...collabProps} />
-            </div>
-            <DrawerFooter className="flex-row gap-2">
-              {hasFilters && (
+            {/* Bottom-left: the phone's list button, and artisans the map
+                can't show; on phones, clear of the attribution's first,
+                expanded line. */}
+            {!sheetOpen && (
+              <div className="pointer-events-none absolute bottom-9 left-3 z-10 flex max-w-[calc(100%-4rem)] flex-wrap items-end gap-2 md:bottom-3">
                 <Button
                   type="button"
-                  variant="outline"
-                  className="flex-1"
-                  onClick={clearFilters}
+                  onClick={() => openList(null)}
+                  className="pointer-events-auto h-9 rounded-full shadow-md md:hidden pointer-coarse:h-11"
                 >
-                  Clear filters
+                  <List aria-hidden />
+                  List ({filtered.length})
                 </Button>
-              )}
-              <DrawerClose asChild>
-                <Button type="button" className="flex-1">
-                  Show {filtered.length}{" "}
-                  {filtered.length === 1 ? "artisan" : "artisans"}
-                </Button>
-              </DrawerClose>
-            </DrawerFooter>
-          </DrawerContent>
-        </Drawer>
+                {view === "geo" && unlocatedCount > 0 && (
+                  <NotOnMapTray
+                    count={unlocatedCount}
+                    onOpen={showUnlocated}
+                    className="pointer-events-auto"
+                  />
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Phone: the selection's sheet, over any view. */}
+          {sheetOpen && (
+            <MapBottomSheet
+              label={`${selectionName} details`}
+              snap={sheetSnap}
+              onSnapChange={setSheetSnap}
+              onClose={() => selectShop(null)}
+              viewportHeight={viewportHeight}
+              reducedMotion={reducedMotion}
+            >
+              {renderSelectionCard("sheet")}
+            </MapBottomSheet>
+          )}
+
+          {/* Phone: list drawer */}
+          <Drawer open={listOpen} onOpenChange={setListOpen}>
+            <DrawerContent
+              ref={listDrawerRef}
+              className="artisan-map-focus h-[80dvh] max-h-[80dvh]"
+              onOpenAutoFocus={(e) => {
+                const target = listFocusRef.current;
+                listFocusRef.current = null;
+                if (!target) return;
+                e.preventDefault();
+                focusTarget(
+                  listDrawerRef.current?.querySelector<HTMLElement>(
+                    `#${target === "unlocated" ? UNLOCATED_ID : LIST_ID}`,
+                  ) ?? null,
+                  target === "unlocated",
+                );
+              }}
+            >
+              <DrawerHeader className="pb-2">
+                <DrawerTitle>Artisans</DrawerTitle>
+                <DrawerDescription className="sr-only">
+                  Browse artisans and select one to see it on the map.
+                </DrawerDescription>
+              </DrawerHeader>
+              <MapSidebar
+                {...sidebarProps}
+                onSelectShop={selectFromDrawer}
+                hideControls
+              />
+            </DrawerContent>
+          </Drawer>
+
+          {/* Phone: filters drawer */}
+          <Drawer open={filtersOpen} onOpenChange={setFiltersOpen}>
+            <DrawerContent className="artisan-map-focus">
+              <DrawerHeader className="pb-2">
+                <DrawerTitle>Filter artisans</DrawerTitle>
+                <DrawerDescription>
+                  Choose how to shop, categories, artisan attributes, and
+                  collaborators.
+                </DrawerDescription>
+              </DrawerHeader>
+              <div
+                data-vaul-no-drag
+                className="min-h-0 flex-1 overflow-y-auto px-2"
+              >
+                <HowToShopFilter
+                  selected={how}
+                  onChange={setHow}
+                  counts={howCounts}
+                  className="px-2 pb-2"
+                />
+                <Separator className="my-2" />
+                <h3 className="px-2 pt-3 pb-1 text-sm font-medium">Category</h3>
+                <CategoryList {...categoryFilter} />
+                <Separator className="my-2" />
+                <h3 className="px-2 pt-1 pb-1 text-sm font-medium">
+                  Attributes
+                </h3>
+                <AttributeChecklist
+                  selected={attributes}
+                  onToggle={toggleAttribute}
+                  counts={attributeCounts}
+                />
+                <Separator className="my-2" />
+                <h3 className="px-2 pt-1 pb-1 text-sm font-medium">
+                  Collaborate
+                </h3>
+                <CollabFilterPanel {...collabProps} />
+              </div>
+              <DrawerFooter className="flex-row gap-2">
+                {hasFilters && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="flex-1 pointer-coarse:h-11"
+                    onClick={clearFilters}
+                  >
+                    Clear filters
+                  </Button>
+                )}
+                <DrawerClose asChild>
+                  <Button type="button" className="flex-1 pointer-coarse:h-11">
+                    Show {filtered.length}{" "}
+                    {filtered.length === 1 ? "artisan" : "artisans"}
+                  </Button>
+                </DrawerClose>
+              </DrawerFooter>
+            </DrawerContent>
+          </Drawer>
+        </div>
       </div>
-    </div>
+    </TooltipProvider>
   );
 }

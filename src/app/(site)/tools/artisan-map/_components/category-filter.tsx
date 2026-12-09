@@ -57,16 +57,20 @@ function CategoryRow({
   return (
     <div
       className={cn(
-        "hover:bg-accent flex items-center gap-2.5 rounded-md px-2 py-2",
+        "hover:bg-accent hover:[&_.text-muted-foreground]:text-foreground/80 flex items-center gap-2.5 rounded-md px-2 py-2 pointer-coarse:min-h-11",
         indented && "ml-5",
       )}
     >
-      <RadioGroupItem id={id} value={value} />
+      <RadioGroupItem
+        id={id}
+        value={value}
+        className="focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:[outline-style:solid]"
+      />
       <Label
         htmlFor={id}
         className={cn(
-          "min-w-0 flex-1 cursor-pointer text-sm",
-          count === 0 && !selected && "opacity-60",
+          "min-w-0 flex-1 cursor-pointer self-stretch text-sm pointer-coarse:items-center",
+          count === 0 && !selected && "text-muted-foreground",
         )}
       >
         {label}
@@ -141,9 +145,7 @@ export function CategoryList({
           aria-label={group.label}
           className="flex flex-col gap-1"
         >
-          <p className="text-muted-foreground px-2 pt-2 pb-0.5 text-xs font-semibold tracking-wide uppercase">
-            {group.label}
-          </p>
+          <p className="px-2 pt-2 pb-0.5 text-sm font-medium">{group.label}</p>
           {group.parents.flatMap((parent) => [
             row(parent.name),
             ...parent.children.map((child) => row(child.name, true)),
@@ -163,6 +165,7 @@ export function CategoryFilter(props: CategoryFilterProps) {
           type="button"
           variant="outline"
           size="sm"
+          className="pointer-coarse:h-11"
           aria-label={
             selected
               ? `Filter by category, ${selected} selected`

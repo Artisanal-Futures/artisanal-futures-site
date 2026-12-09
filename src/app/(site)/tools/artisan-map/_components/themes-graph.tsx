@@ -24,6 +24,7 @@ import { edgesAmong, placeKey, RELATED_WEIGHTS } from "../_lib/related";
 import { computeThemesLayout } from "../_lib/themes-layout";
 import { useMapSectors } from "./map-sectors-context";
 import { MAP_BRAND_COLORS, useMapTheme } from "./map-style";
+import { RecordedUnavailableNote } from "./shop-connections";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -46,7 +47,7 @@ const ARRANGE_CONTROL_CLEARANCE = 64;
 const DOCKED_CARD_CLEARANCE = 320;
 
 const STRENGTH_OPTIONS = [
-  { value: 1, label: "1" },
+  { value: 1, label: "Any" },
   { value: 2, label: "2+" },
   { value: 3, label: "3+" },
   { value: 4, label: "4" },
@@ -102,6 +103,9 @@ export type ThemesGraphProps = {
   renderCard?: (shop: MapShop) => ReactNode;
   /** The selected place's card, docked the same way. */
   renderPlaceCard?: (place: MapPlacePin) => ReactNode;
+  /** The confirmed ties failed to load; only shared-interest links show. */
+  recordedUnavailable?: boolean;
+  onRetryRecorded?: () => void;
 };
 
 const NO_PLACES: MapPlacePin[] = [];
@@ -209,6 +213,8 @@ export default function ThemesGraph({
   onExited,
   renderCard,
   renderPlaceCard,
+  recordedUnavailable = false,
+  onRetryRecorded,
 }: ThemesGraphProps) {
   const theme = useMapTheme();
   const sectors = useMapSectors();
@@ -524,14 +530,24 @@ export default function ThemesGraph({
               : hoveredPeers?.has(id)
                 ? 2e6 + deg
                 : deg;
+      const measured = labelWidths.get(truncate(name)) ?? 0;
+      // Selected labels are bolder, so leave room; a diamond's corners
+      // reach past its nominal radius.
+      const width = measured * (id === selectedId ? 1.1 : 1.03) + 4;
+      const radius = nodeRadius(deg) * (placeByNode.has(id) ? 1.25 : 1);
       items.push({
         id,
         x: p.x,
         y: p.y,
-        r: nodeRadius(deg),
-        width: labelWidths.get(truncate(name)) ?? 0,
+        r: radius,
+        width,
         height: LABEL_HEIGHT,
         priority,
+        required:
+          id === selectedId ||
+          !!selectedPeers?.has(id) ||
+          id === hoveredId ||
+          !!hoveredPeers?.has(id),
       });
     }
     return placeLabels(items, {
@@ -551,6 +567,7 @@ export default function ThemesGraph({
     focusNeighbors,
     neighbors,
     degree,
+    placeByNode,
     labelWidths,
     size.width,
     size.height,
@@ -737,19 +754,25 @@ export default function ThemesGraph({
                   className="group cursor-pointer outline-none"
                   onClick={() => selectNode(selected ? null : id)}
                   onKeyDown={(e) => handleNodeKeyDown(e, id)}
-                  onPointerEnter={() => hoverNode(id)}
-                  onPointerLeave={() => hoverNode(null)}
-                  onFocus={() => {
+                  // Hover is a mouse thing: a tap must never leave a node "hovered".
+                  onPointerEnter={(e) => {
+                    if (e.pointerType === "mouse") hoverNode(id);
+                  }}
+                  onPointerLeave={(e) => {
+                    if (e.pointerType === "mouse") hoverNode(null);
+                  }}
+                  onFocus={(e) => {
                     setActiveId(id);
-                    hoverNode(id);
+                    if (e.currentTarget.matches(":focus-visible"))
+                      hoverNode(id);
                   }}
                   onBlur={() => hoverNode(null)}
                 >
                   <circle
-                    r={r + 6}
+                    r={r + 7}
                     fill="none"
-                    stroke="var(--ring)"
-                    strokeWidth={3}
+                    stroke="var(--foreground)"
+                    strokeWidth={2}
                     className="opacity-0 group-focus-visible:opacity-100"
                   />
                   {selected && (
@@ -838,13 +861,13 @@ export default function ThemesGraph({
           sits above the List button and steps aside for the shop card. */}
       <div
         className={cn(
-          "bg-card/95 text-card-foreground absolute bottom-[5.25rem] left-3 z-10 flex w-[min(19rem,calc(100%-1.5rem))] flex-col gap-2 rounded-lg border p-2.5 shadow-md backdrop-blur transition-opacity md:bottom-3",
+          "bg-card text-card-foreground absolute bottom-[5.25rem] left-3 z-10 flex w-[min(19rem,calc(100%-1.5rem))] flex-col gap-2 rounded-lg border p-2.5 shadow-md transition-opacity md:bottom-3",
           (selectedShop ?? selectedPlace) && "max-md:hidden",
           phase === "exiting" && "pointer-events-none opacity-0",
         )}
       >
-        <span id={strengthLabelId} className="text-xs font-semibold">
-          Link when sharing at least
+        <span id={strengthLabelId} className="text-sm font-medium">
+          Things in common
         </span>
         <ToggleGroup
           type="single"
@@ -863,18 +886,21 @@ export default function ThemesGraph({
             <ToggleGroupItem
               key={option.value}
               value={String(option.value)}
-              className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground h-7 px-3 text-xs"
+              className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground focus-visible:outline-foreground h-8 px-3 text-xs focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:h-11 pointer-coarse:min-w-11"
             >
               {option.label}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
+        {recordedUnavailable && (
+          <RecordedUnavailableNote onRetry={onRetryRecorded} />
+        )}
         <p aria-live="polite" className="text-muted-foreground text-xs">
           {status}
         </p>
         <ul
           aria-label="Graph legend"
-          className="text-muted-foreground hidden grid-cols-2 gap-x-3 gap-y-1 text-[11px] md:grid"
+          className="text-muted-foreground hidden grid-cols-2 gap-x-3 gap-y-1 text-xs md:grid"
         >
           <li className="flex items-center gap-1.5">
             <svg width="22" height="10" aria-hidden className="shrink-0">
@@ -933,7 +959,7 @@ export default function ThemesGraph({
                   strokeLinecap="round"
                 />
               </svg>
-              Recorded link
+              Confirmed link
             </li>
           )}
           {placeByNode.size > 0 && (

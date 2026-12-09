@@ -33,7 +33,6 @@ describe("parseMapUrlState", () => {
       place: null,
       viewport: null,
       layer: null,
-      online: "pins",
       areas: false,
       view: "geo",
       minLinkStrength: 1,
@@ -63,7 +62,6 @@ describe("parseMapUrlState", () => {
       place: null,
       viewport: { longitude: -83.05, latitude: 42.35, zoom: 12 },
       layer: "neighborhoods",
-      online: "coverage",
       areas: true,
       view: "themes",
       minLinkStrength: 3,
@@ -102,13 +100,6 @@ describe("how", () => {
 describe("view params", () => {
   const parse = (qs: string) =>
     parseMapUrlState(new URLSearchParams(qs), TEST_SLUGS);
-
-  it("defaults online to pins for unknown values", () => {
-    assert.equal(parse("online=panel").online, "panel");
-    assert.equal(parse("online=pins").online, "pins");
-    assert.equal(parse("online=PANEL").online, "pins");
-    assert.equal(parse("online=").online, "pins");
-  });
 
   it("only treats areas=1 as on", () => {
     assert.equal(parse("areas=1").areas, true);
@@ -310,17 +301,39 @@ describe("clearFilterUpdates", () => {
 });
 
 describe("view", () => {
-  it("is themes only for view=themes", () => {
+  const view = (qs: string) =>
+    parseMapUrlState(new URLSearchParams(qs), TEST_SLUGS).view;
+
+  it("reads themes and shipping, and anything else as the map", () => {
     assert.equal(parseMapView("themes"), "themes");
+    assert.equal(parseMapView("shipping"), "shipping");
     assert.equal(parseMapView("geo"), "geo");
     assert.equal(parseMapView("Themes"), "geo");
+    assert.equal(parseMapView("coverage"), "geo");
     assert.equal(parseMapView(""), "geo");
     assert.equal(parseMapView(null), "geo");
   });
 
-  it("drops the param for the default", () => {
+  it("reads a legacy online=coverage link as shipping", () => {
+    assert.equal(view("online=coverage"), "shipping");
+    assert.equal(view("online=panel"), "geo");
+    assert.equal(view("online=pins"), "geo");
+    assert.equal(view("online=COVERAGE"), "geo");
+  });
+
+  it("prefers view over a legacy online", () => {
+    assert.equal(view("view=themes&online=coverage"), "themes");
+    assert.equal(view("view=geo&online=coverage"), "geo");
+  });
+
+  it("drops the param for the default, and the legacy online always", () => {
     assert.equal(applyUrlUpdates("view=themes", viewUpdates("geo")), "");
     assert.equal(applyUrlUpdates("", viewUpdates("themes")), "view=themes");
+    assert.equal(
+      applyUrlUpdates("online=coverage&q=x", viewUpdates("shipping")),
+      "q=x&view=shipping",
+    );
+    assert.equal(applyUrlUpdates("online=panel", viewUpdates("geo")), "");
   });
 });
 

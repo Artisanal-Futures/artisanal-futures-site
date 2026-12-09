@@ -52,14 +52,19 @@ export default async function ArtisanMapPage({ searchParams }: PageProps) {
     <HydrateClient>
       {/* Navbar is h-16 plus a 1px border; the footer follows below this block. */}
       <div className="flex h-[calc(100dvh-4rem-1px)] min-h-[560px] flex-col">
-        <header className="flex shrink-0 flex-col gap-0.5 border-b px-4 py-3 sm:flex-row sm:items-baseline sm:gap-x-4 sm:px-6 lg:px-8">
+        <header className="flex shrink-0 flex-col gap-0.5 border-b px-4 py-2 sm:flex-row sm:items-baseline sm:gap-x-4 sm:px-6 sm:py-3 lg:px-8">
           <h1 className="text-foreground text-xl font-bold tracking-tight sm:text-2xl">
             Artisan Map
           </h1>
+          {/* Phones keep the first sentence; "About & data" has the privacy
+              detail in full. */}
           <p className="text-muted-foreground text-xs sm:text-sm">
             Find artisans you can visit, who come to you, or who ship to you.
-            Storefronts are pinned exactly; everyone else shows a general area,
-            never a home address.
+            <span className="max-sm:hidden">
+              {" "}
+              Storefronts are pinned exactly; everyone else shows a general
+              area, never a home address.
+            </span>
           </p>
         </header>
         <Suspense

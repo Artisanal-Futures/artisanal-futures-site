@@ -91,11 +91,7 @@ export function collabFilterChips({
 // ---------------------------------------------------------------------------
 
 function SectionHeading({ children }: { children: string }) {
-  return (
-    <h3 className="text-muted-foreground px-2 pt-3 pb-1 text-xs font-semibold tracking-wide uppercase">
-      {children}
-    </h3>
-  );
+  return <h3 className="px-2 pt-3 pb-1 text-sm font-medium">{children}</h3>;
 }
 
 export function CollabFilterPanel({
@@ -114,7 +110,7 @@ export function CollabFilterPanel({
   const hintId = `${uid}-collab-hint`;
   return (
     <div className="flex flex-col">
-      <div className="flex items-center gap-3 px-2 py-2">
+      <div className="flex items-center gap-3 px-2 py-2 pointer-coarse:min-h-11">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <Label htmlFor={switchId} className="text-sm">
             Open to collaborate
@@ -126,12 +122,15 @@ export function CollabFilterPanel({
         <span className="text-muted-foreground text-xs tabular-nums">
           {collabCount}
         </span>
-        <Switch
-          id={switchId}
-          aria-describedby={hintId}
-          checked={collab}
-          onCheckedChange={onCollabChange}
-        />
+        <span className="-my-3 -mr-2 flex min-h-11 min-w-11 items-center justify-center">
+          <Switch
+            id={switchId}
+            aria-describedby={hintId}
+            checked={collab}
+            onCheckedChange={onCollabChange}
+            className="focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:[outline-style:solid]"
+          />
+        </span>
       </div>
       <Separator className="my-1" />
       <SectionHeading>Can offer</SectionHeading>
@@ -167,6 +166,7 @@ export function CollabFilter(props: CollabFilterProps) {
           type="button"
           variant="outline"
           size="sm"
+          className="pointer-coarse:h-11"
           aria-label={
             active > 0
               ? `Filter by collaboration, ${active} selected`

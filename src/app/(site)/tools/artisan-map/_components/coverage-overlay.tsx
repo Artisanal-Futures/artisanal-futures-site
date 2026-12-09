@@ -9,11 +9,12 @@ import type { LayerProps } from "react-map-gl/maplibre";
 import { useEffect, useMemo, useState } from "react";
 import { Layer, Source } from "react-map-gl/maplibre";
 
+import type { BoundaryData } from "../_lib/boundaries";
 import type { CoverageRegion } from "../_lib/coverage";
 import type { MapShop } from "../_lib/types";
-import type { BoundaryData } from "./boundary-overlay";
 import type { MapTheme } from "./map-style";
 
+import { loadBoundary } from "../_lib/boundaries";
 import {
   countCoverage,
   COVERAGE_CENTROIDS,
@@ -21,7 +22,6 @@ import {
   COVERAGE_REGIONS,
   regionsForScope,
 } from "../_lib/coverage";
-import { loadBoundary } from "./boundary-overlay";
 import {
   basemapLabelColors,
   MAP_BRAND_COLORS,

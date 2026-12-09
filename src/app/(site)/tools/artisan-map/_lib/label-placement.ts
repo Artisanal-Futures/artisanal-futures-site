@@ -6,6 +6,8 @@ export type LabelItem = {
   width: number;
   height: number;
   priority: number;
+  /** Always gets a label: falls back to a nudged spot, then to an overlap. */
+  required?: boolean;
 };
 
 export type LabelPlacement = {
@@ -57,24 +59,34 @@ export function placeLabels(
       },
     ];
 
-    let chosen: LabelPlacement | null = null;
-    for (const c of candidates) {
-      if (
-        bounds &&
-        (c.box.x0 < bounds.x0 ||
-          c.box.x1 > bounds.x1 ||
-          c.box.y0 < bounds.y0 ||
-          c.box.y1 > bounds.y1)
-      )
-        continue;
-      if (placedBoxes.some((b) => overlaps(b, c.box))) continue;
-      if (nodeBoxes.some((n) => n.id !== item.id && overlaps(n.box, c.box)))
-        continue;
-      chosen = c.p;
-      placedBoxes.push(c.box);
-      break;
+    if (item.required) {
+      // Same sides, nudged up or down a line at a time.
+      for (const step of [1, -1, 2, -2]) {
+        const dy = step * (h + 2);
+        for (const c of candidates.slice(0, 2)) {
+          candidates.push({
+            p: { ...c.p, y: c.p.y + dy },
+            box: { ...c.box, y0: c.box.y0 + dy, y1: c.box.y1 + dy },
+          });
+        }
+      }
     }
-    result.set(item.id, chosen);
+
+    const inBounds = (c: { box: Box }) =>
+      !bounds ||
+      (c.box.x0 >= bounds.x0 &&
+        c.box.x1 <= bounds.x1 &&
+        c.box.y0 >= bounds.y0 &&
+        c.box.y1 <= bounds.y1);
+    const clear = (c: { box: Box }) =>
+      !placedBoxes.some((b) => overlaps(b, c.box)) &&
+      !nodeBoxes.some((n) => n.id !== item.id && overlaps(n.box, c.box));
+
+    let chosen = candidates.find((c) => inBounds(c) && clear(c));
+    // A required label is never dropped: take the first spot inside bounds.
+    if (!chosen && item.required) chosen = candidates.find(inBounds);
+    if (chosen) placedBoxes.push(chosen.box);
+    result.set(item.id, chosen?.p ?? null);
   }
   return result;
 }

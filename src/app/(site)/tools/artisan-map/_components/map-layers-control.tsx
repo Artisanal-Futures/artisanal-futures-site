@@ -1,12 +1,12 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useId } from "react";
 import { AlertCircle, Layers, Loader2 } from "lucide-react";
 
 import type { BoundaryLayerId } from "../_lib/boundaries";
 import type { BoundaryStatus } from "./boundary-overlay";
 import { cn } from "~/lib/utils";
-import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Label } from "~/components/ui/label";
 import {
@@ -22,12 +22,14 @@ import {
   BOUNDARY_LAYERS,
   isBoundaryLayer,
 } from "../_lib/boundaries";
+import { MapIconButton } from "./map-icon-button";
 
 const NONE = "none";
 
 /**
- * The map's "Layers" button (under Near me and Fit): pick one Detroit boundary
- * overlay, or none, and turn shops' service areas on or off.
+ * The map's "Layers" button, last in the right rail: pick one Detroit
+ * boundary overlay, or none, turn shops' service areas on or off, and read
+ * the map key.
  */
 export function MapLayersControl({
   value,
@@ -35,6 +37,8 @@ export function MapLayersControl({
   status,
   serviceAreas = false,
   onServiceAreasChange,
+  mapKey,
+  onOpenChange,
   className,
 }: {
   value: BoundaryLayerId | null;
@@ -44,6 +48,9 @@ export function MapLayersControl({
   /** Service-area circles on; the checkbox shows when it can be changed. */
   serviceAreas?: boolean;
   onServiceAreasChange?: (on: boolean) => void;
+  /** The map key, listed under the layers. */
+  mapKey?: ReactNode;
+  onOpenChange?: (open: boolean) => void;
   className?: string;
 }) {
   const id = useId();
@@ -53,16 +60,17 @@ export function MapLayersControl({
     .join(" and ");
 
   return (
-    <Popover>
+    <Popover onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon"
-          aria-label={label ? `Map layers, showing ${label}` : "Map layers"}
-          title="Map layers"
+        <MapIconButton
+          label="Layers and map key"
+          aria-label={
+            label
+              ? `Layers and map key, showing ${label}`
+              : "Layers and map key"
+          }
           className={cn(
-            "border-border bg-card text-foreground hover:bg-secondary relative size-[31px] rounded-[4px] border shadow-xs",
+            "relative",
             (active ?? serviceAreas) && "bg-secondary",
             className,
           )}
@@ -77,13 +85,19 @@ export function MapLayersControl({
               )}
             />
           )}
-        </Button>
+        </MapIconButton>
       </PopoverTrigger>
-      <PopoverContent side="left" align="start" className="w-64">
+      <PopoverContent
+        side="left"
+        align="start"
+        collisionPadding={12}
+        // Solid card; the scoped focus ring reaches it through the class.
+        className="artisan-map-focus max-h-(--radix-popover-content-available-height) w-72 overflow-y-auto overscroll-contain"
+      >
         {onServiceAreasChange && (
           <>
             <h2 className="text-sm leading-none font-semibold">Shops</h2>
-            <div className="mt-3 flex items-start gap-2">
+            <div className="mt-3 flex items-start gap-2 pointer-coarse:min-h-11">
               <Checkbox
                 id={`${id}-areas`}
                 checked={serviceAreas}
@@ -94,7 +108,10 @@ export function MapLayersControl({
                 className="mt-px"
               />
               <div className="flex flex-col gap-1">
-                <Label htmlFor={`${id}-areas`} className="font-normal">
+                <Label
+                  htmlFor={`${id}-areas`}
+                  className="font-normal pointer-coarse:min-h-6"
+                >
                   Service areas
                 </Label>
                 <p
@@ -123,14 +140,20 @@ export function MapLayersControl({
         >
           <div className="flex items-center gap-2">
             <RadioGroupItem value={NONE} id={`${id}-${NONE}`} />
-            <Label htmlFor={`${id}-${NONE}`} className="font-normal">
+            <Label
+              htmlFor={`${id}-${NONE}`}
+              className="font-normal pointer-coarse:min-h-11 pointer-coarse:flex-1"
+            >
               None
             </Label>
           </div>
           {BOUNDARY_LAYER_IDS.map((layerId) => (
             <div key={layerId} className="flex items-center gap-2">
               <RadioGroupItem value={layerId} id={`${id}-${layerId}`} />
-              <Label htmlFor={`${id}-${layerId}`} className="font-normal">
+              <Label
+                htmlFor={`${id}-${layerId}`}
+                className="font-normal pointer-coarse:min-h-11 pointer-coarse:flex-1"
+              >
                 {BOUNDARY_LAYERS[layerId].label}
               </Label>
             </div>
@@ -171,6 +194,14 @@ export function MapLayersControl({
             </p>
           )}
         </div>
+
+        {mapKey && (
+          <>
+            <Separator className="my-3" />
+            <h2 className="mb-3 text-sm leading-none font-semibold">Map key</h2>
+            {mapKey}
+          </>
+        )}
       </PopoverContent>
     </Popover>
   );

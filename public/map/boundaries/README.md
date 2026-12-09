@@ -1,7 +1,8 @@
 # Artisan Map boundary overlays
 
 Static GeoJSON files for the Artisan Map's **Layers** menu (`?layer=`). Each file is
-fetched only when someone switches its layer on. Layer config lives in
+fetched only when someone switches its layer on. The ZIP file is also fetched when a
+shop card lists the ZIP codes its service area covers (`_lib/service-zips.ts`). Layer config lives in
 `src/app/(site)/tools/artisan-map/_lib/boundaries.ts`.
 
 If a file is missing or broken, the map keeps working. The Layers menu shows a short
@@ -14,6 +15,22 @@ If a file is missing or broken, the map keeps working. The Layers menu shows a s
 | `council`         | `detroit-council-districts.v1.geojson` | data.detroitmi.gov: "City Council Districts"                                       |
 | `neighborhoods`   | `detroit-neighborhoods.v1.geojson`     | data.detroitmi.gov: "Current City of Detroit Neighborhoods"                        |
 | `zip`             | `detroit-zip-codes.v1.geojson`         | U.S. Census Bureau TIGER/Line ZCTA (ZIP Code Tabulation Areas), clipped to Detroit |
+
+### Current cut (v1, built 2026-12-08)
+
+All three came straight from each publisher's ArcGIS query service, which simplifies and
+reprojects on the server (`outSR=4326`, `geometryPrecision=5`, `maxAllowableOffset`), so
+no GIS tooling was needed. A short script then kept only `label` and added one label
+Point per area.
+
+| File          | Query                                                                                                                                                                                                                                                                                                                                                                                               | Label                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| council       | `services2.arcgis.com/qvkbeam7Wirps6zC/arcgis/rest/services/city_council_districts_2026/FeatureServer/0/query?where=1=1&outFields=district_number&outSR=4326&geometryPrecision=5&maxAllowableOffset=0.0001&f=geojson` (the 2026 districts, in effect from January 1, 2026)                                                                                                                          | `"District " + district_number` |
+| neighborhoods | `services2.arcgis.com/qvkbeam7Wirps6zC/arcgis/rest/services/Current_City_of_Detroit_Neighborhoods/FeatureServer/0/query?where=1=1&outFields=nhood_name&outSR=4326&geometryPrecision=5&maxAllowableOffset=0.00008&f=geojson`                                                                                                                                                                         | `nhood_name`                    |
+| zip           | `tigerweb.geo.census.gov/arcgis/rest/services/Census2020/tigerWMS_Census2020/MapServer/84/query?where=1=1&geometry=-83.2877,42.2551,-82.9105,42.4502&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=ZCTA5&outSR=4326&geometryPrecision=5&maxAllowableOffset=0.0002&f=geojson` (every 2020 ZCTA touching the Detroit box, so nearby suburbs are included) | `ZCTA5`                         |
+
+The City's dataset pages list "No License Provided"; the City publishes them as open data
+and the map credits "City of Detroit Open Data" while either layer is on.
 
 To publish a new cut, bump the version (`.v2.geojson`) and update the `url` in
 `boundaries.ts`, so browsers don't keep a cached copy.
@@ -50,8 +67,8 @@ ZIPs), then `-each 'label = ZCTA5CE20'` and the same steps as above.
 
 ## Ships-to coverage regions
 
-`public/map/coverage/coverage-regions.v1.geojson` drives the "Ships-to map" view
-(`?online=coverage`). It holds Michigan, the United States and Canada, each with
+`public/map/coverage/coverage-regions.v1.geojson` drives the "Shipping" view
+(`?view=shipping`). It holds Michigan, the United States and Canada, each with
 `region` (`MI` / `US` / `CA`) and `label` properties, plus one label Point per region.
 "Worldwide" is drawn in code, not stored here. If the file is missing, the view falls
 back to proportional circles at fixed centroids.

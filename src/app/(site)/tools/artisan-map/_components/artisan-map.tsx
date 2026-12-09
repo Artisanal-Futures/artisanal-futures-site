@@ -11,22 +11,26 @@ import type {
   MapStyleImageMissingEvent,
   SymbolLayerSpecification,
 } from "maplibre-gl";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import type {
   LayerProps,
   MapLayerMouseEvent,
   MapRef,
-  PopupProps,
   ViewStateChangeEvent,
 } from "react-map-gl/maplibre";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, LocateFixed, Scan } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Loader2, LocateFixed, Minus, Plus } from "lucide-react";
 import MapGL, {
   AttributionControl,
   Layer,
   Marker,
-  NavigationControl,
-  Popup,
   Source,
   useMap,
 } from "react-map-gl/maplibre";
@@ -34,10 +38,10 @@ import { toast } from "sonner";
 
 import type { ConnectionProperties } from "../_lib/arcs";
 import type { BoundaryLayerId, LngLatBoundsTuple } from "../_lib/boundaries";
-import type { OnlineView } from "../_lib/reach";
 import type { RelatedPeer } from "../_lib/related";
 import type { MapShop } from "../_lib/types";
 import type { MapViewport } from "../_lib/url-state";
+import type { MapKeyFlags } from "./map-legend";
 import type { MapTheme } from "./map-style";
 import type { MapPlacePin } from "~/lib/constants/shop-connections";
 import type { DisplaySector } from "~/lib/constants/shop-sectors";
@@ -49,13 +53,13 @@ import { connectionFeatures } from "../_lib/arcs";
 import { DETROIT_BOUNDS, isOffDetroit } from "../_lib/boundaries";
 import { groupCoLocatedShops } from "../_lib/co-located";
 import { COVERAGE_BOUNDS } from "../_lib/coverage";
-import { DEFAULT_ONLINE_VIEW } from "../_lib/reach";
 import { placeKey } from "../_lib/related";
 import { serviceAreaBounds } from "../_lib/service-areas";
 import { BoundaryOverlay, useBoundaryData } from "./boundary-overlay";
 import { CoverageOverlay } from "./coverage-overlay";
+import { MapIconButton } from "./map-icon-button";
 import { MapLayersControl } from "./map-layers-control";
-import { MapLegend } from "./map-legend";
+import { MapKey } from "./map-legend";
 import { useMapSectors } from "./map-sectors-context";
 import {
   MAP_BRAND_COLORS,
@@ -77,7 +81,6 @@ import {
   PLACE_IMAGE_ID,
   PLACE_TIP_INSET,
   PLACE_UPCOMING_IMAGE_ID,
-  PLACE_VISUAL_HEIGHT,
 } from "./pin-image";
 import { ServiceAreaOverlay } from "./service-area-overlay";
 import { usePrefersReducedMotion } from "./use-reduced-motion";
@@ -103,7 +106,7 @@ const HOME_VIEW = {
 } as const;
 
 const SOURCE_ID = "artisan-shops";
-/** Online-only shops (the "Map icon" view): parcels, never clustered. */
+/** Online-only shops: parcels, never clustered. */
 const ONLINE_SOURCE_ID = "artisan-online-shops";
 const SELECTED_SOURCE_ID = "artisan-selected-shop";
 const ONLINE_PIN_LAYER_ID = "artisan-online-pins";
@@ -153,6 +156,15 @@ const INTERACTIVE_LAYER_IDS = [
   ONLINE_PIN_LAYER_ID,
   PIN_LAYER_ID,
   CLUSTER_LAYER_ID,
+];
+/** Layers the map key reads to say what is in view. */
+const IN_VIEW_LAYER_IDS = [
+  PIN_LAYER_ID,
+  ONLINE_PIN_LAYER_ID,
+  NETWORK_PIN_IDS.pin,
+  SELECTED_PIN_LAYER_ID,
+  CLUSTER_LAYER_ID,
+  PLACE_PIN_LAYER_ID,
 ];
 const PIN_LAYERS = new Set([
   PIN_LAYER_ID,
@@ -244,42 +256,18 @@ const FIT_PADDING = 60;
 const FIT_MAX_ZOOM = 10;
 const SELECT_MIN_ZOOM = 11;
 const NEAR_ME_ZOOM = 9;
-/** Room for the top-left view switch when framing the ships-to map. */
-const COVERAGE_PADDING = { top: 72, right: 56, bottom: 24, left: 24 };
+/** Room for the view switch and the right rail when framing shipping. */
+const COVERAGE_PADDING = { top: 72, right: 64, bottom: 24, left: 24 };
 
-/** Popup offset per anchor so it clears an (enlarged) selected marker. */
-function markerPopupOffset(
-  visualHeight: number,
-): NonNullable<PopupProps["offset"]> {
-  const top = Math.round(visualHeight * SELECTED_PIN_SCALE) + 6;
-  const mid = Math.round(visualHeight * SELECTED_PIN_SCALE * 0.68);
-  return {
-    center: [0, -mid],
-    top: [0, 6],
-    "top-left": [8, 6],
-    "top-right": [-8, 6],
-    bottom: [0, -top],
-    "bottom-left": [8, -top + 6],
-    "bottom-right": [-8, -top + 6],
-    left: [18, -mid],
-    right: [-18, -mid],
-  };
-}
-const POPUP_OFFSET = markerPopupOffset(PIN_VISUAL_HEIGHT);
-const PLACE_POPUP_OFFSET = markerPopupOffset(PLACE_VISUAL_HEIGHT);
-/** A selected parcel is centred on its point, so the popup clears it all round. */
-const PARCEL_CLEAR = Math.round(12 * SELECTED_PIN_SCALE) + 6;
-const PARCEL_POPUP_OFFSET: NonNullable<PopupProps["offset"]> = {
-  center: [0, 0],
-  top: [0, PARCEL_CLEAR],
-  "top-left": [8, PARCEL_CLEAR - 4],
-  "top-right": [-8, PARCEL_CLEAR - 4],
-  bottom: [0, -PARCEL_CLEAR],
-  "bottom-left": [8, -PARCEL_CLEAR + 4],
-  "bottom-right": [-8, -PARCEL_CLEAR + 4],
-  left: [PARCEL_CLEAR + 4, 0],
-  right: [-PARCEL_CLEAR - 4, 0],
-};
+/** "Show all": a text button, as tall as the rail's icon buttons. */
+const SHOW_ALL_CLASS =
+  "border-border bg-card text-foreground hover:bg-secondary h-8 rounded-md border px-2.5 text-xs font-medium shadow-sm pointer-coarse:h-11 pointer-coarse:px-3 pointer-coarse:text-sm";
+
+/** Hover dwell before a shop's service circle is previewed. */
+const SERVICE_PREVIEW_DELAY_MS = 150;
+
+/** Map left visible beside a docked card, however wide the card. */
+const MIN_VISIBLE_WIDTH = 160;
 
 // ---------------------------------------------------------------------------
 // Props
@@ -292,10 +280,6 @@ export type ArtisanMapProps = {
   hoveredShopId: string | null;
   onSelectShop: (id: string | null) => void;
   onHoverShop?: (id: string | null) => void;
-  /** When provided (and the selected shop has a location), rendered inside a map popup. */
-  renderPopup?: (shop: MapShop) => ReactNode;
-  /** False on mobile, where the parent shows a bottom sheet instead. Default true. */
-  showPopup?: boolean;
   /** Called when "Near me" resolves the viewer's position (used for distances in the list). */
   onUserLocationChange?: (loc: { lat: number; lng: number } | null) => void;
   /**
@@ -314,17 +298,27 @@ export type ArtisanMapProps = {
   /** Shows the Layers control when provided. */
   onBoundaryLayerChange?: (layer: BoundaryLayerId | null) => void;
   /**
-   * How online-only shops show: parcels on the map ("pins"), off the map
-   * ("panel", listed elsewhere), or the ships-to map ("coverage"), which
-   * replaces the pins with shaded regions.
+   * The shipping view: shaded regions for where shops ship replace the pins,
+   * and the camera from before is put back on leaving it.
    */
-  onlineView?: OnlineView;
+  coverage?: boolean;
   /** Draw every shop's service-area circle. */
   serviceAreas?: boolean;
   /** Adds the "Service areas" checkbox to the Layers control. */
   onServiceAreasChange?: (on: boolean) => void;
-  /** Pixels covered by a panel along the map's right edge, kept clear when framing shops. */
+  /**
+   * Pixels covered by the docked card along the map's right edge, kept clear
+   * when framing shops and flying to the selection.
+   */
   rightInset?: number;
+  /**
+   * Height of a sheet fixed to the bottom of the viewport (the phone's
+   * selection sheet). The part over the map is kept clear the same way, and
+   * the attribution sits above it.
+   */
+  bottomInset?: number;
+  /** Hide the right rail (while the phone's sheet is open). */
+  controlsHidden?: boolean;
   /**
    * The selected shop's (or place's) connections, strongest first. Drawn as
    * arcs to unclustered pins while the rest of the map dims.
@@ -341,13 +335,11 @@ export type ArtisanMapProps = {
   onHoverPlace?: (id: string | null) => void;
   /** The selected shop's places, drawn with arcs like its peers. */
   focusPlaceIds?: readonly string[];
-  /** The selected place's card, in a popup at its marker. */
-  renderPlacePopup?: (place: MapPlacePin) => ReactNode;
   /** Receives the map's API once it loads, and null when it unmounts. */
   onMapApiChange?: (api: ArtisanMapApi | null) => void;
   /**
-   * Another view covers the map (the themes graph): shop layers, controls
-   * and the popup are hidden, and the camera stays where it is.
+   * Another view covers the map (the themes graph): shop layers and
+   * controls are hidden, and the camera stays where it is.
    */
   suspended?: boolean;
   className?: string;
@@ -391,6 +383,26 @@ type PlaceFeatureProps = {
   selected: boolean;
   /** The selected place, or one of the selected shop's places. */
   focus: boolean;
+};
+
+/** Kinds of mark drawn in view, for the map key. */
+type InView = {
+  exact: boolean;
+  approximate: boolean;
+  parcels: boolean;
+  clusters: boolean;
+  shared: boolean;
+  places: boolean;
+  upcoming: boolean;
+};
+const NOTHING_IN_VIEW: InView = {
+  exact: false,
+  approximate: false,
+  parcels: false,
+  clusters: false,
+  shared: false,
+  places: false,
+  upcoming: false,
 };
 
 const NO_PEERS: RelatedPeer[] = [];
@@ -1096,17 +1108,17 @@ export default function ArtisanMap({
   hoveredShopId,
   onSelectShop,
   onHoverShop,
-  renderPopup,
-  showPopup = true,
   onUserLocationChange,
   initialViewport,
   onViewportChange,
   boundaryLayer = null,
   onBoundaryLayerChange,
-  onlineView = DEFAULT_ONLINE_VIEW,
+  coverage = false,
   serviceAreas = false,
   onServiceAreasChange,
   rightInset = 0,
+  bottomInset = 0,
+  controlsHidden = false,
   focusPeers = NO_PEERS,
   highlightedPeerId = null,
   places = NO_PLACES,
@@ -1115,12 +1127,10 @@ export default function ArtisanMap({
   onSelectPlace,
   onHoverPlace,
   focusPlaceIds = NO_PLACE_IDS,
-  renderPlacePopup,
   onMapApiChange,
   suspended = false,
   className,
 }: ArtisanMapProps) {
-  const coverage = onlineView === "coverage";
   const mapStyle = useArtisanMapStyle();
   const theme = useMapTheme();
   const colors = MAP_BRAND_COLORS[theme];
@@ -1141,6 +1151,8 @@ export default function ArtisanMap({
     lng: number;
   } | null>(null);
   const [locating, setLocating] = useState(false);
+  /** Hover follows a mouse only; a touch's compatibility mousemove is ignored. */
+  const pointerTypeRef = useRef<string>("mouse");
 
   // Keep latest callbacks in refs so map event handlers stay stable.
   const onSelectRef = useRef(onSelectShop);
@@ -1174,12 +1186,7 @@ export default function ArtisanMap({
   /** A shared camera wins over flying to the shared selection, once. */
   const skipFirstFlyRef = useRef(openingViewport !== null);
 
-  // The side-panel view lists online-only shops instead of drawing them.
-  const mapShops = useMemo(
-    () => (onlineView === "panel" ? shops.filter((s) => !s.onlineOnly) : shops),
-    [shops, onlineView],
-  );
-  const located = useMemo(() => mapShops.filter(isLocated), [mapShops]);
+  const located = useMemo(() => shops.filter(isLocated), [shops]);
   const pinShops = useMemo(
     () => located.filter((s) => !s.onlineOnly),
     [located],
@@ -1215,22 +1222,19 @@ export default function ArtisanMap({
     for (const [shopId, group] of groups.byShopId) m.set(shopId, group[0]!.id);
     return m;
   }, [groups]);
-  // From the results, not what this view draws, so switching between the
-  // online views doesn't refit the camera.
   const idsKey = useMemo(
     () =>
-      shops
-        .filter(isLocated)
+      located
         .map((s) => s.id)
         .sort()
         .join("|"),
-    [shops],
+    [located],
   );
 
   const selectedShop = selectedShopId
     ? (shopById.get(selectedShopId) ?? null)
     : null;
-  // The selected shop is drawn (and its popup anchored) at its group's pin,
+  // The selected shop is drawn at its group's pin,
   // so cycling through co-located shops never moves either.
   // An online-only parcel is never grouped: it stands alone.
   const selectedGroup = selectedShop
@@ -1443,6 +1447,49 @@ export default function ArtisanMap({
     [reducedMotion],
   );
 
+  // --- Insets: the docked card and the phone's sheet -------------------------
+
+  /** The part of a `bottomInset` sheet that covers this map, in px. */
+  const sheetOverlapFor = useCallback(
+    (el: HTMLElement) =>
+      bottomInset > 0
+        ? Math.max(
+            0,
+            Math.round(
+              bottomInset -
+                (window.innerHeight - el.getBoundingClientRect().bottom),
+            ),
+          )
+        : 0,
+    [bottomInset],
+  );
+
+  // Lifts the attribution above the sheet.
+  const [sheetOverlap, setSheetOverlap] = useState(0);
+  useLayoutEffect(() => {
+    const el = mapRef.current?.getContainer();
+    setSheetOverlap(el ? sheetOverlapFor(el) : 0);
+  }, [sheetOverlapFor, mapReady]);
+
+  /**
+   * Room the docked card and the sheet take, never the whole map. Measured
+   * when called, so a fly in the same commit as the sheet opening sees it.
+   */
+  const getInsets = useCallback(() => {
+    const el = mapRef.current?.getContainer();
+    if (!el) return { right: 0, bottom: 0 };
+    return {
+      right: Math.min(
+        rightInset,
+        Math.max(0, el.clientWidth - MIN_VISIBLE_WIDTH),
+      ),
+      bottom: Math.min(
+        sheetOverlapFor(el),
+        Math.max(0, el.clientHeight - MIN_VISIBLE_WIDTH),
+      ),
+    };
+  }, [rightInset, sheetOverlapFor]);
+
   // --- Feature-state sync (hover / selected) -------------------------------
 
   const syncFeatureState = useCallback(() => {
@@ -1575,11 +1622,14 @@ export default function ArtisanMap({
       coverageShownRef.current = false;
       const saved = savedCameraRef.current;
       savedCameraRef.current = null;
+      // Opened straight into shipping (a shared link): there's no camera of
+      // the user's to go back to, so the first fit runs instead.
+      if (fittedKeyRef.current === null && !openingViewport) return;
       // Results that changed meanwhile don't refit over the restored camera.
       fittedKeyRef.current = idsKey;
       if (saved) map.flyTo({ ...saved, duration: duration(800) });
     }
-  }, [coverage, mapReady, duration, idsKey]);
+  }, [coverage, mapReady, duration, idsKey, openingViewport]);
 
   // --- Camera: fit to the visible set of shops ------------------------------
 
@@ -1596,11 +1646,12 @@ export default function ArtisanMap({
         });
         return;
       }
+      const insets = getInsets();
       const padding = {
         top: FIT_PADDING,
-        bottom: FIT_PADDING,
+        bottom: FIT_PADDING + insets.bottom,
         left: FIT_PADDING,
-        right: FIT_PADDING + rightInset,
+        right: FIT_PADDING + insets.right,
       };
       if (located.length === 0) {
         map.fitBounds(DETROIT_BOUNDS, { padding, duration: ms });
@@ -1635,7 +1686,7 @@ export default function ArtisanMap({
         { padding, maxZoom: FIT_MAX_ZOOM, duration: ms },
       );
     },
-    [coverage, rightInset, located, groups, onlineShops, duration],
+    [coverage, getInsets, located, groups, onlineShops, duration],
   );
 
   /** Frames the results if they changed since the last fit. */
@@ -1691,14 +1742,6 @@ export default function ArtisanMap({
 
   // --- Camera: fly to the selected shop ------------------------------------
 
-  const popupVisible =
-    showPopup && !!renderPopup && !!selectedShop && !coverage && !suspended;
-  const placePopupVisible =
-    showPopup &&
-    !!renderPlacePopup &&
-    !!selectedPlace &&
-    !coverage &&
-    !suspended;
   // The selected shop's pin, or the selected place's marker.
   const flyKey = selectedPinShop
     ? selectedPinShop.id
@@ -1708,7 +1751,6 @@ export default function ArtisanMap({
   const flyLocation = (selectedPinShop ?? selectedPlace)?.location ?? null;
   const flyLng = flyLocation?.lng ?? null;
   const flyLat = flyLocation?.lat ?? null;
-  const anyPopupVisible = popupVisible || placePopupVisible;
   const lastFlownRef = useRef<string | null>(null);
   useEffect(() => {
     if (!mapReady) return;
@@ -1732,15 +1774,12 @@ export default function ArtisanMap({
     if (skipFly) return;
     const map = mapRef.current;
     if (!map) return;
-    const height = map.getContainer().clientHeight;
-    // Push the pin below centre so the popup above it has room.
-    const offsetY = anyPopupVisible
-      ? Math.min(Math.round(height * 0.22), 150)
-      : 0;
+    // Centre the pin in the map the card or sheet leaves visible.
+    const insets = getInsets();
     map.flyTo({
       center: [flyLng, flyLat],
       zoom: Math.max(map.getZoom(), SELECT_MIN_ZOOM),
-      offset: [0, offsetY],
+      offset: [-insets.right / 2, -insets.bottom / 2],
       duration: duration(900),
       essential: false,
     });
@@ -1749,7 +1788,7 @@ export default function ArtisanMap({
     flyLng,
     flyLat,
     mapReady,
-    anyPopupVisible,
+    getInsets,
     duration,
     coverage,
     suspended,
@@ -1773,6 +1812,7 @@ export default function ArtisanMap({
 
   const handleMouseMove = useCallback(
     (e: MapLayerMouseEvent) => {
+      if (pointerTypeRef.current !== "mouse") return;
       const features = e.features ?? [];
       setCursor(features.length > 0 ? "pointer" : "");
       const top = features[0];
@@ -1795,6 +1835,28 @@ export default function ArtisanMap({
     setHover(null);
     setPlaceHover(null);
   }, [setHover, setPlaceHover]);
+
+  // A shop hovered with a mouse or focused from the keyboard previews its
+  // service circle, after a beat so sweeping across rows doesn't flicker.
+  // It goes as soon as the hover does. Map view only.
+  const previewCandidate =
+    coverage || suspended ? null : (hoveredShopId ?? localHoverId);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!previewCandidate) return;
+    const timer = window.setTimeout(
+      () => setPreviewId(previewCandidate),
+      SERVICE_PREVIEW_DELAY_MS,
+    );
+    return () => {
+      window.clearTimeout(timer);
+      setPreviewId(null);
+    };
+  }, [previewCandidate]);
+  const previewShop =
+    previewId && previewId === previewCandidate && previewId !== selectedShopId
+      ? (shopById.get(previewId) ?? null)
+      : null;
 
   // Covered by another view: a pin hovered just before shouldn't stay lit.
   useEffect(() => {
@@ -1942,7 +2004,7 @@ export default function ArtisanMap({
       onServiceAreasChange?.(on);
       const map = mapRef.current;
       if (!on || !map) return;
-      const bounds = serviceAreaBounds(mapShops);
+      const bounds = serviceAreaBounds(shops);
       if (bounds) {
         map.fitBounds(bounds, {
           padding: FIT_PADDING,
@@ -1950,8 +2012,71 @@ export default function ArtisanMap({
         });
       }
     },
-    [onServiceAreasChange, mapShops, duration],
+    [onServiceAreasChange, shops, duration],
   );
+
+  // --- Map key ----------------------------------------------------------------
+
+  /** What is drawn in view, read while the Layers popover is open. */
+  const [inView, setInView] = useState<InView>(NOTHING_IN_VIEW);
+  const [keyOpen, setKeyOpen] = useState(false);
+
+  const readInView = useCallback(() => {
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    const layers = IN_VIEW_LAYER_IDS.filter((id) => !!map.getLayer(id));
+    const next = { ...NOTHING_IN_VIEW };
+    for (const feature of map.queryRenderedFeatures({ layers })) {
+      const layerId = feature.layer.id;
+      if (layerId === CLUSTER_LAYER_ID) {
+        next.clusters = true;
+      } else if (layerId === PLACE_PIN_LAYER_ID) {
+        const { upcoming } = feature.properties as Partial<PlaceFeatureProps>;
+        if (upcoming) next.upcoming = true;
+        else next.places = true;
+      } else {
+        const props = feature.properties as Partial<ShopFeatureProps>;
+        if (props.onlineOnly) next.parcels = true;
+        else if (props.precision === "exact") next.exact = true;
+        else next.approximate = true;
+        if ((props.count ?? 1) > 1) next.shared = true;
+      }
+    }
+    setInView((prev) =>
+      (Object.keys(next) as (keyof InView)[]).every(
+        (key) => prev[key] === next[key],
+      )
+        ? prev
+        : next,
+    );
+  }, []);
+
+  useEffect(() => {
+    if (!keyOpen || !mapReady) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    readInView();
+    map.on("idle", readInView);
+    return () => {
+      map.off("idle", readInView);
+    };
+  }, [keyOpen, mapReady, readInView]);
+
+  const keyFlags: MapKeyFlags = {
+    coverage,
+    exactPins: inView.exact,
+    approximatePins: inView.approximate,
+    parcels: inView.parcels,
+    clusters: inView.clusters,
+    sharedPins: inView.shared,
+    places: inView.places,
+    upcomingPlaces: inView.upcoming,
+    serviceAreas: serviceAreas && !coverage,
+    selected: !coverage && !!selectedPinShop,
+    connections: hasInferredArc,
+    recorded: hasRecordedArc,
+    userLocation: !!userLocation,
+  };
 
   // --- Render ---------------------------------------------------------------
 
@@ -1968,9 +2093,16 @@ export default function ArtisanMap({
       className={cn("artisan-map relative h-full w-full", className)}
       inert={suspended}
       aria-hidden={suspended || undefined}
+      onPointerDownCapture={(e) => {
+        pointerTypeRef.current = e.pointerType;
+      }}
+      onPointerMoveCapture={(e) => {
+        pointerTypeRef.current = e.pointerType;
+      }}
       style={
         {
           "--artisan-map-user-color": colors.userLocation,
+          "--artisan-map-bottom-inset": `${sheetOverlap}px`,
         } as CSSProperties
       }
     >
@@ -2094,9 +2226,10 @@ export default function ArtisanMap({
           />
         ) : (
           <ServiceAreaOverlay
-            shops={mapShops}
+            shops={shops}
             visible={serviceAreas}
             selectedShop={selectedShop}
+            previewShop={previewShop}
             theme={theme}
             sectors={sectors}
             beforeId={AREA_RING_LAYER_ID}
@@ -2117,104 +2250,79 @@ export default function ArtisanMap({
           </Marker>
         )}
 
-        {popupVisible && selectedShop && selectedPinShop && renderPopup && (
-          <Popup
-            longitude={selectedPinShop.location.lng}
-            latitude={selectedPinShop.location.lat}
-            className="artisan-map-popup"
-            closeButton={false}
-            closeOnClick={false}
-            maxWidth="320px"
-            offset={
-              selectedPinShop.onlineOnly ? PARCEL_POPUP_OFFSET : POPUP_OFFSET
-            }
-            focusAfterOpen={false}
-            onClose={() => onSelectRef.current(null)}
-          >
-            {renderPopup(selectedShop)}
-          </Popup>
-        )}
-
-        {placePopupVisible && selectedPlace && renderPlacePopup && (
-          <Popup
-            longitude={selectedPlace.location.lng}
-            latitude={selectedPlace.location.lat}
-            className="artisan-map-popup"
-            closeButton={false}
-            closeOnClick={false}
-            maxWidth="320px"
-            offset={PLACE_POPUP_OFFSET}
-            focusAfterOpen={false}
-            onClose={() => onSelectPlaceRef.current?.(null)}
-          >
-            {renderPlacePopup(selectedPlace)}
-          </Popup>
-        )}
-
-        {!suspended && (
-          <NavigationControl position="top-right" showCompass={false} />
-        )}
         <AttributionControl position="bottom-right" compact />
       </MapGL>
 
-      {/* Hidden rather than unmounted, so the legend keeps its open state. */}
-      <div className={suspended ? "hidden" : "contents"}>
-        <MapLegend
-          colors={colors}
-          showUserLocation={!!userLocation}
-          onlineView={onlineView}
-          showServiceAreas={serviceAreas && !coverage}
-          showParcels={onlineView === "pins" && onlineShops.length > 0}
-          showConnections={hasInferredArc}
-          showRecorded={hasRecordedArc}
-          showPlaces={placeById.size > 0 && !coverage}
-          showUpcomingPlaces={
-            !coverage && [...placeById.values()].some((p) => p.upcoming)
-          }
-        />
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon"
-          aria-label="Show artisans near me"
-          title="Show artisans near me"
-          onClick={handleNearMe}
-          disabled={locating}
-          className="border-border bg-card text-foreground hover:bg-secondary absolute top-[82px] right-[10px] z-10 size-[31px] rounded-[4px] border shadow-xs"
-        >
-          {locating ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden />
-          ) : (
-            <LocateFixed className="size-4" aria-hidden />
+      {/* The right rail: zoom, Near me, Show all, then Layers and the key. */}
+      {!controlsHidden && (
+        <div
+          className={cn(
+            "absolute top-3 right-3 z-10 flex flex-col items-end gap-2",
+            suspended && "hidden",
           )}
-        </Button>
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon"
-          aria-label="Fit map to results"
-          title="Fit map to results"
-          onClick={() => fitToResults(true)}
-          className="border-border bg-card text-foreground hover:bg-secondary absolute top-[121px] right-[10px] z-10 size-[31px] rounded-[4px] border shadow-xs"
         >
-          <Scan className="size-4" aria-hidden />
-        </Button>
+          <div
+            role="group"
+            aria-label="Zoom"
+            className="bg-card flex flex-col rounded-md border shadow-sm"
+          >
+            <MapIconButton
+              label="Zoom in"
+              onClick={() =>
+                mapRef.current?.zoomIn({ duration: duration(300) })
+              }
+              className="rounded-b-none border-0 shadow-none"
+            >
+              <Plus className="size-4" aria-hidden />
+            </MapIconButton>
+            <span aria-hidden className="bg-border h-px" />
+            <MapIconButton
+              label="Zoom out"
+              onClick={() =>
+                mapRef.current?.zoomOut({ duration: duration(300) })
+              }
+              className="rounded-t-none border-0 shadow-none"
+            >
+              <Minus className="size-4" aria-hidden />
+            </MapIconButton>
+          </div>
 
-        {onBoundaryLayerChange && (
-          <MapLayersControl
-            value={boundaryLayer}
-            onChange={handleBoundaryLayerChange}
-            status={boundary.status}
-            serviceAreas={serviceAreas}
-            onServiceAreasChange={
-              onServiceAreasChange ? handleServiceAreasChange : undefined
-            }
-            className="absolute top-[160px] right-[10px] z-10"
-          />
-        )}
-      </div>
+          <MapIconButton
+            label="Show artisans near me"
+            onClick={handleNearMe}
+            disabled={locating}
+          >
+            {locating ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+            ) : (
+              <LocateFixed className="size-4" aria-hidden />
+            )}
+          </MapIconButton>
+
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => fitToResults(true)}
+            className={SHOW_ALL_CLASS}
+          >
+            Show all
+          </Button>
+
+          {onBoundaryLayerChange && (
+            <MapLayersControl
+              value={boundaryLayer}
+              onChange={handleBoundaryLayerChange}
+              status={boundary.status}
+              serviceAreas={serviceAreas}
+              onServiceAreasChange={
+                onServiceAreasChange ? handleServiceAreasChange : undefined
+              }
+              onOpenChange={setKeyOpen}
+              mapKey={<MapKey colors={colors} flags={keyFlags} />}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

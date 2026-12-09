@@ -1,20 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useId, useState } from "react";
-import { Info, X } from "lucide-react";
 
-import type { OnlineView } from "../_lib/reach";
 import type { MapBrandColors } from "./map-style";
 import { cn } from "~/lib/utils";
-
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-const STORAGE_KEY = "artisan-map:legend-open";
-/** Matches Tailwind's `md`; the legend starts open at and above this width. */
-const DESKTOP_QUERY = "(min-width: 768px)";
 
 // ---------------------------------------------------------------------------
 // Swatches
@@ -167,7 +156,7 @@ function LegendRow({
   return (
     <li className="flex items-center gap-2.5">
       <Swatch>{swatch}</Swatch>
-      <span className="text-foreground leading-snug">{children}</span>
+      <span className="leading-snug">{children}</span>
     </li>
   );
 }
@@ -176,116 +165,266 @@ function LegendRow({
 // Component
 // ---------------------------------------------------------------------------
 
-export function MapLegend({
+/** What is on the map right now; the key lists a row for each. */
+export type MapKeyFlags = {
+  /** The shipping view: its shading scale replaces the pin rows. */
+  coverage: boolean;
+  /** Storefront pins (exact address) in view. */
+  exactPins: boolean;
+  /** General-area pins in view. */
+  approximatePins: boolean;
+  /** Online-only parcels in view. */
+  parcels: boolean;
+  /** Clusters in view. */
+  clusters: boolean;
+  /** A pin shared by several storefronts in view. */
+  sharedPins: boolean;
+  places: boolean;
+  upcomingPlaces: boolean;
+  serviceAreas: boolean;
+  /** A selected artisan's pin is drawn. */
+  selected: boolean;
+  /** Shared-interest arcs are drawn. */
+  connections: boolean;
+  /** Confirmed (admin-recorded) arcs are drawn. */
+  recorded: boolean;
+  /** The viewer's "Near me" dot. */
+  userLocation: boolean;
+};
+
+/**
+ * The map key, shown inside the Layers popover: one row per kind of mark
+ * currently on the map, so it never explains things that aren't there.
+ */
+export function MapKey({
   colors,
-  showUserLocation = false,
-  onlineView = "pins",
-  showServiceAreas = false,
-  showParcels = false,
-  showConnections = false,
-  showRecorded = false,
-  showPlaces = false,
-  showUpcomingPlaces = false,
+  flags,
   className,
 }: {
   colors: MapBrandColors;
-  /** Adds the "You" row once the viewer has used "Near me". */
-  showUserLocation?: boolean;
-  /** The ships-to map ("coverage") swaps the pin rows for its shading scale. */
-  onlineView?: OnlineView;
-  /** Adds the service-area row while that layer is on. */
-  showServiceAreas?: boolean;
-  /** Adds the parcel row while online-only shops are on the map. */
-  showParcels?: boolean;
-  /** Adds the connection rows while a selected shop's arcs are drawn. */
-  showConnections?: boolean;
-  /** Adds the recorded-connection row while one of those arcs is drawn. */
-  showRecorded?: boolean;
-  /** Adds the place row while places are on the map. */
-  showPlaces?: boolean;
-  /** Adds the "Opening soon" row while an upcoming place is on the map. */
-  showUpcomingPlaces?: boolean;
+  flags: MapKeyFlags;
   className?: string;
 }) {
-  const coverage = onlineView === "coverage";
-  const panelId = useId();
-  const [open, setOpen] = useState(false);
+  const { coverage } = flags;
+  const rows: ReactNode[] = [];
 
-  // Read after mount so server and client markup agree. Small screens always
-  // start collapsed (the card would cover the map); on desktop a saved choice
-  // wins, otherwise it opens.
-  useEffect(() => {
-    let initial = false;
-    try {
-      if (window.matchMedia(DESKTOP_QUERY).matches) {
-        const saved = window.localStorage.getItem(STORAGE_KEY);
-        initial = saved !== "false";
-      }
-    } catch {
-      // Storage blocked: fall back to the viewport default.
+  if (!coverage) {
+    if (flags.exactPins) {
+      rows.push(
+        <LegendRow key="exact" swatch={<PinGlyph colors={colors} />}>
+          Storefront (exact address)
+        </LegendRow>,
+      );
     }
-    setOpen(initial);
-  }, []);
-
-  const toggle = (next: boolean) => {
-    setOpen(next);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, String(next));
-    } catch {
-      // Not persisted; the legend still works for this visit.
+    if (flags.approximatePins) {
+      rows.push(
+        <LegendRow
+          key="approximate"
+          swatch={
+            <>
+              {/* Mirrors the `areaRing` layer: faint fill, thin stroke. */}
+              <span
+                className="absolute inset-0 rounded-full border"
+                style={{
+                  backgroundColor: `color-mix(in oklab, ${colors.legendPin} 12%, transparent)`,
+                  borderColor: `color-mix(in oklab, ${colors.legendPin} 40%, transparent)`,
+                }}
+              />
+              <PinGlyph colors={colors} className="relative" />
+            </>
+          }
+        >
+          General area, not an address (home-based or comes to you)
+        </LegendRow>,
+      );
     }
-  };
+    if (flags.parcels) {
+      rows.push(
+        <LegendRow key="parcels" swatch={<ParcelGlyph colors={colors} />}>
+          Ships or sells online: general area, not a place to visit
+        </LegendRow>,
+      );
+    }
+    if (flags.places) {
+      rows.push(
+        <LegendRow key="places" swatch={<PlaceGlyph colors={colors} />}>
+          Place (co-op, market, venue)
+        </LegendRow>,
+      );
+    }
+    if (flags.upcomingPlaces) {
+      rows.push(
+        <LegendRow
+          key="upcoming"
+          swatch={<PlaceGlyph colors={colors} upcoming />}
+        >
+          Opening soon
+        </LegendRow>,
+      );
+    }
+    if (flags.serviceAreas) {
+      rows.push(
+        <LegendRow
+          key="areas"
+          swatch={
+            // Mirrors the service-area layers: sector fill, thin outline.
+            <span
+              className="size-5 rounded-full border"
+              style={{
+                backgroundColor: `color-mix(in oklab, ${colors.legendPin} 15%, transparent)`,
+                borderColor: `color-mix(in oklab, ${colors.legendPin} 55%, transparent)`,
+              }}
+            />
+          }
+        >
+          Area a shop serves (darker where several overlap)
+        </LegendRow>,
+      );
+    }
+    if (flags.selected) {
+      rows.push(
+        <LegendRow
+          key="selected"
+          swatch={
+            <>
+              {/* Mirrors the selected layers: ground ring + ink outline. */}
+              <span
+                className="absolute bottom-[3px] left-1/2 h-2.5 w-4 -translate-x-1/2 translate-y-1/2 rounded-[50%] border-2"
+                style={{
+                  borderColor: colors.ink,
+                  backgroundColor: `color-mix(in oklab, ${colors.ink} 12%, transparent)`,
+                }}
+              />
+              <PinGlyph
+                colors={colors}
+                outline={colors.ink}
+                className="relative"
+              />
+            </>
+          }
+        >
+          Selected artisan
+        </LegendRow>,
+      );
+    }
+    if (flags.connections) {
+      rows.push(
+        <LegendRow
+          key="connections"
+          swatch={
+            <span className="relative size-6">
+              <span className="absolute inset-0 -translate-y-1">
+                <ArcGlyph color={colors.ink} width={1.5} />
+              </span>
+              <span className="absolute inset-0 translate-y-1">
+                <ArcGlyph color={colors.ink} width={4} />
+              </span>
+            </span>
+          }
+        >
+          Connection (thicker means more in common)
+        </LegendRow>,
+        <LegendRow
+          key="complement"
+          swatch={<ArcGlyph color={colors.accentActive} width={2.5} />}
+        >
+          Can help each other (offer ↔ need)
+        </LegendRow>,
+      );
+    }
+    if (flags.recorded) {
+      rows.push(
+        <LegendRow
+          key="recorded"
+          swatch={<ArcGlyph color={colors.accent} width={3.5} />}
+        >
+          Confirmed connection
+        </LegendRow>,
+      );
+    }
+    if (flags.clusters) {
+      rows.push(
+        <LegendRow
+          key="clusters"
+          swatch={
+            <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
+              <circle
+                cx={12}
+                cy={12}
+                r={10}
+                fill={colors.cluster}
+                stroke={colors.clusterStroke}
+                strokeWidth={2.5}
+                strokeOpacity={0.95}
+              />
+              <text
+                x={12}
+                y={12}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill={colors.clusterText}
+                fontSize={9}
+                fontWeight={700}
+              >
+                12
+              </text>
+            </svg>
+          }
+        >
+          Group of artisans. Select it to zoom in.
+        </LegendRow>,
+      );
+    }
+    if (flags.sharedPins) {
+      rows.push(
+        <LegendRow
+          key="shared"
+          swatch={
+            <>
+              <PinGlyph colors={colors} />
+              <span
+                className="absolute top-0 right-0 flex size-3.5 items-center justify-center rounded-full border-[1.5px] text-[8px] leading-none font-bold"
+                style={{
+                  backgroundColor: colors.cluster,
+                  borderColor: colors.clusterStroke,
+                  color: colors.clusterText,
+                }}
+              >
+                3
+              </span>
+            </>
+          }
+        >
+          Several shops at one storefront
+        </LegendRow>,
+      );
+    }
+  }
 
-  // On mobile, line up with the centred "List" button instead of the edge.
-  const position = cn("absolute bottom-9 left-3 z-10 md:bottom-3", className);
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        aria-label="Map legend"
-        title="Map legend"
-        aria-expanded={false}
-        aria-controls={panelId}
-        onClick={() => toggle(true)}
-        className={cn(
-          position,
-          "border-border bg-card text-foreground hover:bg-secondary focus-visible:ring-ring/50 focus-visible:border-ring flex size-[31px] items-center justify-center rounded-md border shadow-xs outline-none focus-visible:ring-[3px]",
-        )}
+  if (flags.userLocation) {
+    rows.push(
+      <LegendRow
+        key="you"
+        swatch={
+          <span
+            className="size-3.5 rounded-full border-2 border-white shadow-sm"
+            style={{
+              backgroundColor: colors.userLocation,
+              boxShadow: `0 0 0 3px color-mix(in oklab, ${colors.userLocation} 25%, transparent)`,
+            }}
+          />
+        }
       >
-        <Info className="size-4" aria-hidden />
-      </button>
+        You
+      </LegendRow>,
     );
   }
 
   return (
-    <section
-      id={panelId}
-      aria-label="Map legend"
-      className={cn(
-        position,
-        // Expanded on mobile, sit above the "List" button rather than over it.
-        "bottom-24",
-        "bg-card/95 text-muted-foreground w-max max-w-[min(15rem,calc(100%-1.5rem))] rounded-lg border p-3 text-xs shadow-md backdrop-blur",
-      )}
-    >
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="text-foreground text-xs font-semibold">Legend</h2>
-        <button
-          type="button"
-          aria-label="Close map legend"
-          aria-expanded
-          aria-controls={panelId}
-          onClick={() => toggle(false)}
-          className="text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:ring-ring/50 -mr-1 flex size-5 items-center justify-center rounded-sm outline-none focus-visible:ring-[3px]"
-        >
-          <X className="size-3.5" aria-hidden />
-        </button>
-      </div>
-
+    <div className={cn("flex flex-col gap-2 text-sm", className)}>
       {coverage && (
-        <div className="mb-2 flex flex-col gap-1">
-          <p className="text-foreground leading-snug">
+        <div className="flex flex-col gap-1">
+          <p className="leading-snug">
             Shaded by how many shops in your results ship there
           </p>
           <span
@@ -296,194 +435,21 @@ export function MapLegend({
               backgroundImage: `linear-gradient(to right, color-mix(in oklab, ${colors.accent} 10%, transparent), color-mix(in oklab, ${colors.accent} 50%, transparent))`,
             }}
           />
-          <span className="flex justify-between">
+          <span className="text-muted-foreground flex justify-between text-xs">
             <span>Fewer</span>
             <span>More</span>
           </span>
         </div>
       )}
-
-      <ul className="space-y-1.5">
-        {!coverage && (
-          <>
-            <LegendRow swatch={<PinGlyph colors={colors} />}>
-              Storefront (exact address)
-            </LegendRow>
-
-            <LegendRow
-              swatch={
-                <>
-                  {/* Mirrors the `areaRing` layer: faint fill, thin stroke. */}
-                  <span
-                    className="absolute inset-0 rounded-full border"
-                    style={{
-                      backgroundColor: `color-mix(in oklab, ${colors.legendPin} 12%, transparent)`,
-                      borderColor: `color-mix(in oklab, ${colors.legendPin} 40%, transparent)`,
-                    }}
-                  />
-                  <PinGlyph colors={colors} className="relative" />
-                </>
-              }
-            >
-              General area, not an address (home-based or comes to you)
-            </LegendRow>
-
-            {showParcels && (
-              <LegendRow swatch={<ParcelGlyph colors={colors} />}>
-                Ships / online only: general area, not a place to visit
-              </LegendRow>
-            )}
-
-            {showPlaces && (
-              <LegendRow swatch={<PlaceGlyph colors={colors} />}>
-                Place (co-op, market, venue)
-              </LegendRow>
-            )}
-
-            {showUpcomingPlaces && (
-              <LegendRow swatch={<PlaceGlyph colors={colors} upcoming />}>
-                Opening soon
-              </LegendRow>
-            )}
-
-            {showServiceAreas && (
-              <LegendRow
-                swatch={
-                  // Mirrors the service-area layers: sector fill, thin outline.
-                  <span
-                    className="size-5 rounded-full border"
-                    style={{
-                      backgroundColor: `color-mix(in oklab, ${colors.legendPin} 15%, transparent)`,
-                      borderColor: `color-mix(in oklab, ${colors.legendPin} 55%, transparent)`,
-                    }}
-                  />
-                }
-              >
-                Area a shop serves (darker where several overlap)
-              </LegendRow>
-            )}
-
-            <LegendRow
-              swatch={
-                <>
-                  {/* Mirrors the selected layers: ground ring + ink outline. */}
-                  <span
-                    className="absolute bottom-[3px] left-1/2 h-2.5 w-4 -translate-x-1/2 translate-y-1/2 rounded-[50%] border-2"
-                    style={{
-                      borderColor: colors.ink,
-                      backgroundColor: `color-mix(in oklab, ${colors.ink} 12%, transparent)`,
-                    }}
-                  />
-                  <PinGlyph
-                    colors={colors}
-                    outline={colors.ink}
-                    className="relative"
-                  />
-                </>
-              }
-            >
-              Selected artisan
-            </LegendRow>
-
-            {showConnections && (
-              <>
-                <LegendRow
-                  swatch={
-                    <span className="relative size-6">
-                      <span className="absolute inset-0 -translate-y-1">
-                        <ArcGlyph color={colors.ink} width={1.5} />
-                      </span>
-                      <span className="absolute inset-0 translate-y-1">
-                        <ArcGlyph color={colors.ink} width={4} />
-                      </span>
-                    </span>
-                  }
-                >
-                  Connection (thicker = more in common)
-                </LegendRow>
-                <LegendRow
-                  swatch={<ArcGlyph color={colors.accentActive} width={2.5} />}
-                >
-                  Can help each other (offer ↔ need)
-                </LegendRow>
-              </>
-            )}
-
-            {showRecorded && (
-              <LegendRow
-                swatch={<ArcGlyph color={colors.accent} width={3.5} />}
-              >
-                Recorded connection
-              </LegendRow>
-            )}
-
-            <LegendRow
-              swatch={
-                <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
-                  <circle
-                    cx={12}
-                    cy={12}
-                    r={10}
-                    fill={colors.cluster}
-                    stroke={colors.clusterStroke}
-                    strokeWidth={2.5}
-                    strokeOpacity={0.95}
-                  />
-                  <text
-                    x={12}
-                    y={12}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fill={colors.clusterText}
-                    fontSize={9}
-                    fontWeight={700}
-                  >
-                    12
-                  </text>
-                </svg>
-              }
-            >
-              Group of artisans. Click to zoom.
-            </LegendRow>
-
-            <LegendRow
-              swatch={
-                <>
-                  <PinGlyph colors={colors} />
-                  <span
-                    className="absolute top-0 right-0 flex size-3.5 items-center justify-center rounded-full border-[1.5px] text-[8px] leading-none font-bold"
-                    style={{
-                      backgroundColor: colors.cluster,
-                      borderColor: colors.clusterStroke,
-                      color: colors.clusterText,
-                    }}
-                  >
-                    3
-                  </span>
-                </>
-              }
-            >
-              Several shops at one storefront
-            </LegendRow>
-          </>
-        )}
-
-        {showUserLocation && (
-          <LegendRow
-            swatch={
-              <span
-                className="size-3.5 rounded-full border-2 border-white shadow-sm"
-                style={{
-                  backgroundColor: colors.userLocation,
-                  boxShadow: `0 0 0 3px color-mix(in oklab, ${colors.userLocation} 25%, transparent)`,
-                }}
-              />
-            }
-          >
-            You
-          </LegendRow>
-        )}
-      </ul>
-    </section>
+      {rows.length > 0 ? (
+        <ul className="space-y-1.5">{rows}</ul>
+      ) : (
+        !coverage && (
+          <p className="text-muted-foreground">
+            Nothing on the map in this view. Zoom out or select Show all.
+          </p>
+        )
+      )}
+    </div>
   );
 }
