@@ -35,13 +35,15 @@ const PRODUCT_CATEGORIES = [
   "Other",
 ] as const;
 
+// Saved as shop tags: keep the wording identical to STORE_ATTRIBUTES so the
+// admin checklist and the map's attribute filter find them.
 const PRINCIPLES = [
   "Black Owned",
-  "Female Owned",
+  "Woman Owned",
   "Community Education",
   "African American Civil Rights",
   "LGBTQ/Gender neutral",
-  "Carbon neutral/sustainability and environmental friendliness",
+  "Sustainability",
   "Other",
 ] as const;
 

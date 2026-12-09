@@ -55,6 +55,7 @@ import { FuzzyNotice } from "~/app/(site)/(shops-goods-services)/_components/sea
 
 import { formatDistance } from "../_lib/map-stats";
 import { formatShipsTo, HOW_TO_SHOP } from "../_lib/reach";
+import { formatServiceRadius } from "../_lib/service-zips";
 import { CategoryFilter } from "./category-filter";
 import {
   activeCollabCount,
@@ -67,7 +68,6 @@ import { useMapSectors } from "./map-sectors-context";
 import { MatchedItems } from "./matched-items";
 import { SectorChips, SectorDot } from "./sector-chips";
 import { ShopAvatar } from "./shop-avatar";
-import { ShopMapCard } from "./shop-map-card";
 
 // ---------------------------------------------------------------------------
 // Search box (300ms debounce, mirrors the shops directory filter)
@@ -142,7 +142,8 @@ export function SearchBox({
         }}
         className={cn(
           "[&::-webkit-search-cancel-button]:hidden",
-          size === "lg" && "text-base md:text-base",
+          // Fill the 44px group so the whole box is the tap target.
+          size === "lg" && "h-full text-base md:text-base",
         )}
       />
       {text && (
@@ -150,6 +151,7 @@ export function SearchBox({
           <InputGroupButton
             type="button"
             size="icon-xs"
+            className="pointer-coarse:-mr-2 pointer-coarse:size-11"
             aria-label="Clear search"
             onClick={clear}
           >
@@ -195,6 +197,7 @@ function AttributeFilter({ selected, onToggle, counts }: AttributeProps) {
           type="button"
           variant="outline"
           size="sm"
+          className="pointer-coarse:h-11"
           aria-label={
             selected.length > 0
               ? `Filter by attribute, ${selected.length} selected`
@@ -273,15 +276,18 @@ export type MapSidebarProps = CollabFilterProps & {
   onHoverShop: (id: string | null) => void;
   /** Hide the search box + attribute controls (mobile has its own). */
   hideControls?: boolean;
-  /** Expand the card inline under a selected shop the map isn't showing. */
+  /** @deprecated The selected shop's card is docked by the explorer now. */
   inlineCard?: boolean;
-  /**
-   * Whether the map shows a pin for `shop` (and so its popup card). Defaults
-   * to "has a location"; the online-only views can hide located shops.
-   */
+  /** @deprecated Unused: rows no longer expand a card. */
   hasPin?: (shop: MapShop) => boolean;
   /** Clicking the selected item again deselects it. */
   toggleSelected?: boolean;
+  /** "Open as panel" on the "Ships / online only" group; hidden without it. */
+  onOpenOnlinePanel?: () => void;
+  /** The "Online shops" panel is open, so "Open as panel" hides. */
+  onlinePanelOpen?: boolean;
+  /** @deprecated Unused: the row only shows its selected state. */
+  renderCard?: (shop: MapShop) => ReactNode;
   className?: string;
 };
 
@@ -321,13 +327,14 @@ export function MapSidebar({
   onSelectShop,
   onHoverShop,
   hideControls = false,
-  inlineCard = false,
-  hasPin = (shop) => shop.location !== null,
   toggleSelected = false,
+  onOpenOnlinePanel,
+  onlinePanelOpen = false,
   className,
 }: MapSidebarProps) {
   const allSectors = useMapSectors();
   const searchId = useId();
+  const rowId = useId();
   // Category, attributes and collaboration sit behind "More filters". It
   // starts open when one of them is already on (e.g. from a shared link), and
   // opens whenever another one turns on from elsewhere (the Breakdown chart),
@@ -365,7 +372,6 @@ export function MapSidebar({
   const renderItem = (shop: MapShop) => {
     const selected = shop.id === selectedShopId;
     const hovered = shop.id === hoveredShopId;
-    const expanded = selected && inlineCard && !hasPin(shop);
     const showOwner =
       !!shop.ownerName &&
       shop.ownerName.trim().toLowerCase() !== shop.name.trim().toLowerCase();
@@ -380,6 +386,10 @@ export function MapSidebar({
     ].filter(Boolean);
     const approximate = shop.precision === "approximate";
     const match = search.matches?.get(shop.id);
+    const radius = shop.reach.serviceRadiusMiles;
+    // Hovering or focusing the row previews the service circle on the map;
+    // this is the same fact for anyone who can't see it.
+    const radiusId = radius !== null ? `${rowId}-radius-${shop.id}` : undefined;
     return (
       <li
         key={shop.id}
@@ -391,26 +401,34 @@ export function MapSidebar({
         {/* Hover and selection wrap the row and its matched items, which can't
             sit inside the row's button. */}
         <div
-          onMouseEnter={() => onHoverShop(shop.id)}
-          onMouseLeave={() => onHoverShop(null)}
-          onFocus={() => onHoverShop(shop.id)}
+          // Hover is a mouse thing: a tap must never leave a shop "hovered".
+          onPointerEnter={(e) => {
+            if (e.pointerType === "mouse") onHoverShop(shop.id);
+          }}
+          onPointerLeave={(e) => {
+            if (e.pointerType === "mouse") onHoverShop(null);
+          }}
+          onFocus={(e) => {
+            if (e.target.matches(":focus-visible")) onHoverShop(shop.id);
+          }}
           onBlur={() => onHoverShop(null)}
           className={cn(
             "rounded-lg transition-colors",
             selected
-              ? "bg-accent ring-ring/40 ring-1"
+              ? "bg-accent ring-foreground/40 [&_.text-muted-foreground]:text-foreground/80 ring-1"
               : hovered
-                ? "bg-accent/60"
-                : "hover:bg-accent/60",
+                ? "bg-accent/60 [&_.text-muted-foreground]:text-foreground/80"
+                : "hover:bg-accent/60 hover:[&_.text-muted-foreground]:text-foreground/80",
           )}
         >
           <button
             type="button"
             aria-current={selected ? "true" : undefined}
+            aria-describedby={radiusId}
             onClick={() =>
               onSelectShop(selected && toggleSelected ? null : shop.id)
             }
-            className="focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left outline-none focus-visible:ring-[3px]"
+            className="focus-visible:outline-foreground flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2"
           >
             <ShopAvatar shop={shop} size={40} />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -419,9 +437,7 @@ export function MapSidebar({
                   {shop.name}
                 </span>
                 {shop.isNew && (
-                  <Badge className="shrink-0 px-1.5 py-0 text-[10px]">
-                    New
-                  </Badge>
+                  <Badge className="shrink-0 px-1.5 py-0 text-xs">New</Badge>
                 )}
                 {shop.collab && (
                   <Badge
@@ -439,14 +455,7 @@ export function MapSidebar({
                   {shop.ownerName}
                 </span>
               )}
-              <span
-                className={cn(
-                  "flex items-center gap-1 text-xs",
-                  shop.locality
-                    ? "text-muted-foreground"
-                    : "text-muted-foreground/70",
-                )}
-              >
+              <span className="text-muted-foreground flex items-center gap-1 text-xs">
                 {shop.onlineOnly ? (
                   <>
                     <Package className="size-3 shrink-0" aria-hidden />
@@ -485,7 +494,7 @@ export function MapSidebar({
                     <Badge
                       key={tag}
                       variant="secondary"
-                      className="max-w-40 px-1.5 py-0 text-[11px] font-normal"
+                      className="max-w-40 px-1.5 py-0 text-xs font-normal"
                     >
                       <span className="truncate">{tag}</span>
                     </Badge>
@@ -493,7 +502,7 @@ export function MapSidebar({
                   {shop.attributeTags.length > 2 && (
                     <Badge
                       variant="outline"
-                      className="px-1.5 py-0 text-[11px] font-normal"
+                      className="px-1.5 py-0 text-xs font-normal"
                     >
                       +{shop.attributeTags.length - 2}
                     </Badge>
@@ -510,7 +519,12 @@ export function MapSidebar({
               </span>
             )}
           </button>
-          {match && !expanded && (
+          {radius !== null && (
+            <span id={radiusId} hidden>
+              {formatServiceRadius(radius, null)}
+            </span>
+          )}
+          {match && (
             <MatchedItems
               shop={shop}
               match={match}
@@ -521,31 +535,44 @@ export function MapSidebar({
             />
           )}
         </div>
-        {expanded && (
-          <div className="px-1 pt-1 pb-2">
-            <ShopMapCard
-              shop={shop}
-              onClose={() => onSelectShop(null)}
-              match={match}
-              browseCategory={browseCategory}
-              onOpenItem={onOpenItem}
-            />
-          </div>
-        )}
       </li>
     );
   };
 
-  const section = (title: string, list: MapShop[], icon: ReactNode) =>
-    list.length > 0 && (
+  const section = (
+    title: string,
+    list: MapShop[],
+    icon: ReactNode,
+    options?: { id?: string; action?: ReactNode },
+  ) => {
+    if (list.length === 0) return null;
+    const heading = (
+      <h2
+        id={options?.id}
+        tabIndex={options?.id ? -1 : undefined}
+        className={cn(
+          "text-foreground flex items-center gap-1.5 text-sm font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:[outline-style:solid]",
+          !options?.action && "px-2.5 pt-3 pb-1",
+        )}
+      >
+        {icon}
+        {title} ({list.length})
+      </h2>
+    );
+    return (
       <section aria-label={title} className="flex flex-col gap-1">
-        <h2 className="text-muted-foreground flex items-center gap-1.5 px-2.5 pt-3 pb-1 text-xs font-semibold tracking-wide uppercase">
-          {icon}
-          {title} ({list.length})
-        </h2>
+        {options?.action ? (
+          <div className="flex items-center justify-between gap-2 px-2.5 pt-3 pb-1 pointer-coarse:pt-1.5 pointer-coarse:pr-0.5 pointer-coarse:pb-0">
+            {heading}
+            {options.action}
+          </div>
+        ) : (
+          heading
+        )}
         <ul className="flex flex-col gap-0.5">{list.map(renderItem)}</ul>
       </section>
     );
+  };
 
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
@@ -580,7 +607,7 @@ export function MapSidebar({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="text-muted-foreground hover:text-foreground -ml-2 h-7 gap-1 px-2"
+                  className="text-muted-foreground hover:text-foreground -ml-2 h-7 gap-1 px-2 pointer-coarse:h-11"
                 >
                   <ChevronDown
                     className={cn(
@@ -672,7 +699,7 @@ export function MapSidebar({
               type="button"
               variant="link"
               size="sm"
-              className="h-auto p-0"
+              className="h-auto p-0 pointer-coarse:min-h-11 pointer-coarse:px-2"
               onClick={onClearFilters}
             >
               Clear filters
@@ -725,7 +752,7 @@ export function MapSidebar({
             )}
           </Empty>
         ) : (
-          <>
+          <div id="map-artisan-list">
             {section(
               distances ? "Nearest to you" : "On the map",
               located,
@@ -739,13 +766,27 @@ export function MapSidebar({
               "Ships / online only",
               onlineOnly,
               <Package className="size-3.5" aria-hidden />,
+              {
+                action: onOpenOnlinePanel && !onlinePanelOpen && (
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="h-auto shrink-0 p-0 pointer-coarse:min-h-11 pointer-coarse:px-2"
+                    onClick={onOpenOnlinePanel}
+                  >
+                    Open as panel
+                  </Button>
+                ),
+              },
             )}
             {section(
               "Location not listed",
               unlocated,
               <MapPinOff className="size-3.5" aria-hidden />,
+              { id: "map-list-unlocated" },
             )}
-          </>
+          </div>
         )}
       </div>
     </div>

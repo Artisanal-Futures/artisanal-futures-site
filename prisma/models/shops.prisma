@@ -87,6 +87,8 @@ model Shop {
   privateContact   ShopPrivateContact?
   outboundClicks   OutboundClick[]
   apiTokens        ShopApiToken[]
+  connectionsFrom  ShopConnection[]  @relation("ShopConnectionsFrom")
+  connectionsTo    ShopConnection[]  @relation("ShopConnectionsTo")
 
   @@index([sectorId])
 }

@@ -41,8 +41,15 @@ import { toPublicAddress } from "~/server/lib/public-address";
 import { pingIndexNow } from "~/server/seo/indexnow";
 import { SHOPS_LANDING_TAG } from "~/server/seo/landing-pages";
 import { generateUniqueShopSlug, RESERVED_SLUGS } from "~/server/seo/shop-slug";
-import { hasCollaboration, toCollaboration } from "~/server/shop-profile/text";
-import { DIRECTORY_COLLAB_TEXT_MAX_CHARS } from "~/server/shop-profile/types";
+import {
+  aboutText,
+  hasCollaboration,
+  toCollaboration,
+} from "~/server/shop-profile/text";
+import {
+  DIRECTORY_COLLAB_TEXT_MAX_CHARS,
+  MAP_ABOUT_MAX_CHARS,
+} from "~/server/shop-profile/types";
 import {
   mapListingWhere,
   searchMapListings,
@@ -770,6 +777,9 @@ export const shopsRouter = createTRPCRouter({
           website: true,
           email: true,
           phone: true,
+          // Only used to build the capped plain-text `about`; never returned.
+          bio: true,
+          description: true,
           attributeTags: true,
           shopSector: { select: { slug: true } },
           locationType: true,
@@ -850,6 +860,7 @@ export const shopsRouter = createTRPCRouter({
           website: blankToNull(shop.website),
           email: blankToNull(shop.email),
           phone: blankToNull(shop.phone),
+          about: aboutText(shop.bio, shop.description, MAP_ABOUT_MAX_CHARS),
           attributeTags: shop.attributeTags.filter(
             (tag) => blankToNull(tag) !== null,
           ),

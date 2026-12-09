@@ -479,6 +479,7 @@ describe("how to shop", () => {
     assert.deepEqual(match(["visit"]), ["store"]);
     assert.deepEqual(match(["local"]), ["home", "radius"]);
     assert.deepEqual(match(["ships"]), ["store", "online", "radius"]);
+    assert.deepEqual(match(["online"]), ["online"]);
     assert.deepEqual(match(["visit", "local"]), ["store", "home", "radius"]);
   });
 
@@ -490,10 +491,37 @@ describe("how to shop", () => {
     );
     assert.deepEqual(ids(result.shops), []);
     // Narrowed by sector, not by how.
-    assert.deepEqual(result.howCounts, { visit: 0, local: 1, ships: 2 });
+    assert.deepEqual(result.howCounts, {
+      visit: 0,
+      local: 1,
+      ships: 2,
+      online: 1,
+    });
     // Other facets respect the how filter.
     assert.equal(result.sectorCounts.get("food-land"), 1);
     assert.equal(result.sectorCounts.get("art-culture"), 0);
+  });
+  it("lists online-only shops by name, ignoring the how selection", () => {
+    const shops = [
+      ...how,
+      mapShop({
+        id: "online-b",
+        name: "apple Online",
+        sector: "food-land",
+        reach: reach({ shipsTo: "US" }),
+        onlineOnly: true,
+      }),
+    ];
+    const online = (filters: Partial<MapFilters>) =>
+      ids(
+        filterMapShops(shops, { ...NO_FILTERS, ...filters }, TEST_SLUGS)
+          .onlineShops,
+      );
+    // "apple Online" sorts before "Shop", case-insensitively.
+    assert.deepEqual(online({}), ["online-b", "online"]);
+    assert.deepEqual(online({ how: ["visit"] }), ["online-b", "online"]);
+    assert.deepEqual(online({ sectors: ["art-culture"] }), ["online"]);
+    assert.deepEqual(online({ sectors: ["clothing-adornment"] }), []);
   });
 });
 

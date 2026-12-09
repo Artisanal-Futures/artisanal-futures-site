@@ -63,6 +63,11 @@ export type MapFilterResult = {
   sectorCounts: Map<string, number>;
   /** Per-option "how to shop" counts under every filter but `how`. */
   howCounts: Record<HowToShop, number>;
+  /**
+   * Online-only shops under every filter but `how`, sorted by name: the
+   * "Online shops" panel, which stays useful whatever way to shop is picked.
+   */
+  onlineShops: MapShop[];
   /** Shops open to collaborate under every filter but `collab`. */
   collabCount: number;
   /** Per-tag "Can offer" counts under every filter but `offers`. */
@@ -229,12 +234,14 @@ export function filterMapShops(
   const matching = (ignore?: FilterKey) =>
     matchShops(shops, filters, ignore, context);
   const env = filterEnv(filters, context);
+  const anyHow = matching("how");
 
   return {
     shops: [...matching()].sort(byName),
     attributeCounts: countAttributes(matching("attributes")),
     sectorCounts: countSectors(matching("sectors"), sectorSlugs),
-    howCounts: countHow(matching("how")),
+    howCounts: countHow(anyHow),
+    onlineShops: anyHow.filter(HOW_TO_SHOP_PREDICATES.online).sort(byName),
     collabCount: matching("collab").filter((shop) => shop.collab !== null)
       .length,
     offerCounts: countCollabTags(matching("offers"), "offerTags"),

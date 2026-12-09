@@ -16,6 +16,7 @@ import {
   IconGlobe,
   IconHeartHandshake,
   IconHelp,
+  IconMapPin,
   IconMessageCircle,
   IconNotebook,
   IconPackage,
@@ -110,81 +111,86 @@ const getNavData = (session: Session | null, pendingSyncCount = 0) => {
         badge?: number;
       }[]
     | [] = isAdmin
-      ? [
-          {
-            title: "Shops",
-            url: "/admin/shops",
-            icon: IconShoppingCart,
-          },
-          {
-            title: "Artisan Directory",
-            url: "/admin/directory",
-            icon: IconAddressBook,
-          },
-          {
-            title: "Categories",
-            url: "/admin/categories",
-            icon: IconFolder,
-          },
-          {
-            title: "Sectors",
-            url: "/admin/sectors",
-            icon: IconCategory,
-          },
-          {
-            title: "SEO",
-            url: "/admin/seo",
-            icon: IconSeo,
-          },
-          {
-            title: "CSV Import",
-            url: "/admin/csv-import",
-            icon: IconFileSpreadsheet,
-          },
-          {
-            title: "Website Provisions",
-            url: "/admin/website-provisions",
-            icon: IconCode,
-          },
-          {
-            title: "Surveys",
-            url: "/admin/surveys",
-            icon: IconNotebook,
-          },
-          {
-            title: "Guest Surveys",
-            url: "/admin/guest-surveys",
-            icon: IconMessageCircle,
-          },
+    ? [
+        {
+          title: "Shops",
+          url: "/admin/shops",
+          icon: IconShoppingCart,
+        },
+        {
+          title: "Artisan Directory",
+          url: "/admin/directory",
+          icon: IconAddressBook,
+        },
+        {
+          title: "Categories",
+          url: "/admin/categories",
+          icon: IconFolder,
+        },
+        {
+          title: "Sectors",
+          url: "/admin/sectors",
+          icon: IconCategory,
+        },
+        {
+          title: "Map connections",
+          url: "/admin/map-connections",
+          icon: IconMapPin,
+        },
+        {
+          title: "SEO",
+          url: "/admin/seo",
+          icon: IconSeo,
+        },
+        {
+          title: "CSV Import",
+          url: "/admin/csv-import",
+          icon: IconFileSpreadsheet,
+        },
+        {
+          title: "Website Provisions",
+          url: "/admin/website-provisions",
+          icon: IconCode,
+        },
+        {
+          title: "Surveys",
+          url: "/admin/surveys",
+          icon: IconNotebook,
+        },
+        {
+          title: "Guest Surveys",
+          url: "/admin/guest-surveys",
+          icon: IconMessageCircle,
+        },
 
-          {
-            title: "Upcycling",
-            url: "/admin/upcycling",
-            icon: IconRecycle,
-          },
-          {
-            title: "UPCY Admin",
-            url: UPCY_ADMIN_URL,
-            icon: IconSparkles,
-          },
+        {
+          title: "Upcycling",
+          url: "/admin/upcycling",
+          icon: IconRecycle,
+        },
+        {
+          title: "UPCY Admin",
+          url: UPCY_ADMIN_URL,
+          icon: IconSparkles,
+        },
 
-          {
-            title: "Users",
-            url: "/admin/users",
-            icon: IconUsers,
-          },
-          {
-            title: "Invites",
-            url: "/admin/invites",
-            icon: IconUserPlus,
-          },
-          {
-            title: "Fork Import",
-            url: "/admin/fork-import",
-            icon: IconDatabase,
-          },
-        ]
-      : [];
+        {
+          title: "Users",
+          url: "/admin/users",
+          icon: IconUsers,
+        },
+        {
+          title: "Invites",
+          url: "/admin/invites",
+          icon: IconUserPlus,
+        },
+        {
+          title: "Fork Import",
+          url: "/admin/fork-import",
+          icon: IconDatabase,
+        },
+      ]
+    : [];
 
   return {
     navMain,

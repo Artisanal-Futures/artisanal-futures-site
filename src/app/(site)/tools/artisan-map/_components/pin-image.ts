@@ -187,3 +187,123 @@ export function createParcelImage() {
   parcelCached = { width: size, height: size, data };
   return parcelCached;
 }
+
+// ---------------------------------------------------------------------------
+// Place (co-op, market, venue)
+// ---------------------------------------------------------------------------
+
+/**
+ * A non-shop place: a rounded square on a short tail, with a square "hole"
+ * the halo fills. Same SDF encoding and bottom anchor as the pin, so it
+ * takes a fill and an ink halo the same way. A place that isn't open yet
+ * gets a dashed outline around a small square instead of a solid body.
+ */
+export const PLACE_IMAGE_ID = "artisan-place";
+export const PLACE_UPCOMING_IMAGE_ID = "artisan-place-upcoming";
+
+/** Icon canvas, CSS px. */
+export const PLACE_WIDTH = 30;
+export const PLACE_HEIGHT = 36;
+
+const PLACE_HEAD = { x: 15, y: 13 };
+const PLACE_HALF = { x: 10, y: 10 };
+const PLACE_CORNER = 3.5;
+const PLACE_TIP = { x: 15, y: 32 };
+const PLACE_TAIL_HALF = 5;
+const PLACE_HOLE_HALF = 3.2;
+/** Outline thickness and dash count of the upcoming marker. */
+const PLACE_RING = 2.6;
+const PLACE_DASHES = 8;
+
+/** Distance (CSS px) from the icon's bottom edge to the tail tip. */
+export const PLACE_TIP_INSET = PLACE_HEIGHT - PLACE_TIP.y;
+/** Distance (CSS px) from the tail tip to the top of the marker. */
+export const PLACE_VISUAL_HEIGHT = PLACE_TIP.y - (PLACE_HEAD.y - PLACE_HALF.y);
+
+function placeShapeDistance(p: V): number {
+  const head = sdRoundBox(sub(p, PLACE_HEAD), PLACE_HALF, PLACE_CORNER);
+  const baseY = PLACE_HEAD.y + PLACE_HALF.y - 1;
+  const tail = sdTriangle(
+    p,
+    PLACE_TIP,
+    { x: PLACE_HEAD.x + PLACE_TAIL_HALF, y: baseY },
+    { x: PLACE_HEAD.x - PLACE_TAIL_HALF, y: baseY },
+  );
+  return Math.min(head, tail);
+}
+
+function placeDistance(p: V): number {
+  const body = placeShapeDistance(p);
+  if (body >= 0) return body;
+  const hole = sdRoundBox(
+    sub(p, PLACE_HEAD),
+    { x: PLACE_HOLE_HALF, y: PLACE_HOLE_HALF },
+    0.8,
+  );
+  if (hole < 0) return Math.min(-hole, HOLE_CAP);
+  return body;
+}
+
+function upcomingPlaceDistance(p: V): number {
+  const half = PLACE_RING / 2;
+  const ring = Math.abs(placeShapeDistance(p) + half) - half;
+  // Dashes by angle around the head; the gap edge is an arc length away.
+  const local = sub(p, PLACE_HEAD);
+  const period = (2 * Math.PI) / PLACE_DASHES;
+  const turn = (Math.atan2(local.y, local.x) + Math.PI) / period;
+  const frac = turn - Math.floor(turn);
+  const inDash = frac < 0.5;
+  const toEdge = Math.min(Math.abs(frac - 0.5), frac, 1 - frac) * period;
+  const edge = toEdge * Math.hypot(local.x, local.y);
+  const dashed = Math.max(ring, inDash ? -edge : edge);
+  const core = sdRoundBox(
+    local,
+    { x: PLACE_HOLE_HALF, y: PLACE_HOLE_HALF },
+    0.8,
+  );
+  return Math.min(dashed, core);
+}
+
+function rasterize(
+  width: number,
+  height: number,
+  distance: (p: V) => number,
+): { width: number; height: number; data: Uint8Array } {
+  const w = width * PIN_PIXEL_RATIO;
+  const h = height * PIN_PIXEL_RATIO;
+  const data = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const d = distance({
+        x: (x + 0.5) / PIN_PIXEL_RATIO,
+        y: (y + 0.5) / PIN_PIXEL_RATIO,
+      });
+      const alpha = clamp(0.75 - d / 8, 0, 1);
+      const i = (y * w + x) * 4;
+      data[i] = 255;
+      data[i + 1] = 255;
+      data[i + 2] = 255;
+      data[i + 3] = Math.round(alpha * 255);
+    }
+  }
+  return { width: w, height: h, data };
+}
+
+let placeCached: ReturnType<typeof rasterize> | null = null;
+let upcomingPlaceCached: ReturnType<typeof rasterize> | null = null;
+
+/** RGBA SDF image for `map.addImage(PLACE_IMAGE_ID, img, { sdf: true, pixelRatio })`. */
+export function createPlaceImage() {
+  placeCached ??= rasterize(PLACE_WIDTH, PLACE_HEIGHT, placeDistance);
+  return placeCached;
+}
+
+/** The dashed marker for a place that isn't open yet. */
+export function createUpcomingPlaceImage() {
+  upcomingPlaceCached ??= rasterize(
+    PLACE_WIDTH,
+    PLACE_HEIGHT,
+    upcomingPlaceDistance,
+  );
+  return upcomingPlaceCached;
+}

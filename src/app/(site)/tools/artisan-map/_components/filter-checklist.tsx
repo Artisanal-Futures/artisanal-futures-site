@@ -22,7 +22,7 @@ export type FilterChecklistProps<T extends string> = {
   label?: string;
 };
 
-/** Multi-select checkboxes with facet counts; zero-count rows fade. */
+/** Multi-select checkboxes with facet counts; zero-count rows are muted. */
 export function FilterChecklist<T extends string>({
   options,
   selected,
@@ -44,18 +44,19 @@ export function FilterChecklist<T extends string>({
         return (
           <div
             key={option}
-            className="hover:bg-accent flex items-center gap-2.5 rounded-md px-2 py-2"
+            className="hover:bg-accent hover:[&_.text-muted-foreground]:text-foreground/80 flex items-center gap-2.5 rounded-md px-2 py-2 pointer-coarse:min-h-11"
           >
             <Checkbox
               id={id}
+              className="focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:[outline-style:solid]"
               checked={isSelected}
               onCheckedChange={(checked) => onToggle(option, checked === true)}
             />
             <Label
               htmlFor={id}
               className={cn(
-                "flex-1 cursor-pointer text-sm",
-                count === 0 && !isSelected && "opacity-60",
+                "flex-1 cursor-pointer self-stretch text-sm pointer-coarse:min-h-11 pointer-coarse:items-center",
+                count === 0 && !isSelected && "text-muted-foreground",
               )}
             >
               {option}
@@ -89,13 +90,16 @@ export function ActiveFilterChips({ chips }: { chips: ActiveFilterChip[] }) {
     <ul className="flex flex-wrap gap-1.5" aria-label="Active filters">
       {chips.map((chip) => (
         <li key={chip.key}>
-          <Badge variant="secondary" className="gap-0.5 pr-0.5">
+          <Badge
+            variant="secondary"
+            className="gap-0.5 pr-0.5 pointer-coarse:py-0 pointer-coarse:pr-0"
+          >
             {chip.label}
             <button
               type="button"
               aria-label={`Remove filter: ${chip.label}`}
               onClick={chip.onRemove}
-              className="hover:bg-foreground/10 focus-visible:ring-ring/50 inline-flex size-4 items-center justify-center rounded-full outline-none focus-visible:ring-[3px]"
+              className="focus-visible:outline-foreground hover:bg-foreground/10 inline-flex size-5 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:size-11"
             >
               <X className="size-3" aria-hidden />
             </button>

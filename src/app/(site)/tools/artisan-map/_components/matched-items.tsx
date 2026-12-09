@@ -61,7 +61,7 @@ export function MatchedItems({
               type="button"
               title={item.name}
               onClick={() => onOpenItem(item, shop)}
-              className="hover:bg-foreground/10 focus-visible:ring-ring/50 flex min-h-8 w-full items-center rounded-md px-1.5 text-left text-xs transition-colors outline-none focus-visible:ring-[3px]"
+              className="hover:bg-foreground/10 focus-visible:outline-foreground flex min-h-8 w-full items-center rounded-md px-1.5 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 pointer-coarse:min-h-11"
             >
               <span className="sr-only">View details for </span>
               <span className="truncate">{item.name}</span>
@@ -72,7 +72,7 @@ export function MatchedItems({
       {more > 0 && (
         <Link
           href={shopPath(shop)}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex min-h-8 items-center self-start rounded-sm text-xs underline-offset-2 outline-none hover:underline focus-visible:ring-[3px]"
+          className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground inline-flex min-h-8 items-center self-start rounded-sm text-xs underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:min-h-11"
         >
           +{more} more
           <span className="sr-only"> from {shop.name}</span>

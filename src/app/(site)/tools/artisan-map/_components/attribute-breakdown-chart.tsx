@@ -224,7 +224,7 @@ export function BreakdownChart({
               type="button"
               aria-pressed={row.selected}
               onClick={() => onPick(row.id)}
-              className="border-input bg-background focus-visible:ring-ring/50 rounded-md border px-2 py-1 text-xs focus-visible:ring-2 focus-visible:outline-hidden aria-pressed:font-semibold"
+              className="border-input bg-background focus-visible:outline-foreground rounded-md border px-2 py-1 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 aria-pressed:font-semibold"
             >
               {row.name} ({row.count.toLocaleString()})
             </button>

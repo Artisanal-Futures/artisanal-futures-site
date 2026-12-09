@@ -59,7 +59,7 @@ function downloadFile(filename: string, content: string, type: string) {
 }
 
 const linkClass =
-  "text-foreground font-medium underline underline-offset-2 hover:text-primary";
+  "text-foreground font-medium underline underline-offset-2 hover:text-primary focus-visible:outline-foreground rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 inline-block pointer-coarse:py-2.5";
 
 function ExternalLink({
   href,
@@ -83,9 +83,7 @@ function ExternalLink({
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-2">
-      <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-        {title}
-      </h3>
+      <h3 className="text-foreground text-sm font-medium">{title}</h3>
       <div className="text-muted-foreground space-y-2 text-sm leading-relaxed">
         {children}
       </div>
@@ -280,6 +278,7 @@ function MapAboutContent({
             type="button"
             variant="outline"
             size="sm"
+            className="pointer-coarse:h-11"
             onClick={() => download("csv")}
           >
             <Download aria-hidden />
@@ -289,6 +288,7 @@ function MapAboutContent({
             type="button"
             variant="outline"
             size="sm"
+            className="pointer-coarse:h-11"
             onClick={() => download("geojson")}
           >
             <Download aria-hidden />
@@ -314,7 +314,7 @@ function MapAboutContent({
             size="icon-sm"
             aria-label="Copy citation"
             title="Copy citation"
-            className="absolute top-1.5 right-1.5"
+            className="absolute top-1.5 right-1.5 pointer-coarse:size-11"
             onClick={() => void copyCitation()}
           >
             <Copy aria-hidden />

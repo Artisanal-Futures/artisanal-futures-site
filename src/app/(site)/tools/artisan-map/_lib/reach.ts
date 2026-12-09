@@ -10,13 +10,14 @@ import type { ShippingScopeValue } from "~/lib/constants/shipping-scope";
 // How to shop
 // ---------------------------------------------------------------------------
 
-export type HowToShop = "visit" | "local" | "ships";
+export type HowToShop = "visit" | "local" | "ships" | "online";
 
 /** The options, in display and URL order. */
 export const HOW_TO_SHOP: readonly { value: HowToShop; label: string }[] = [
   { value: "visit", label: "Visit in person" },
   { value: "local", label: "Comes to you / by appointment" },
   { value: "ships", label: "Ships or sells online" },
+  { value: "online", label: "Online only" },
 ];
 
 const HOW_VALUES = HOW_TO_SHOP.map((option) => option.value);
@@ -30,6 +31,8 @@ export const isHowToShop = (value: string): value is HowToShop =>
  * - local: serves a radius, or is a home-based/area shop that isn't online-only
  *   (met by arrangement in its area).
  * - ships: ships anywhere or sells online.
+ * - online: online only: ships or sells online, with no storefront and no
+ *   service radius (the shops drawn as parcel pins).
  */
 export const HOW_TO_SHOP_PREDICATES: Record<
   HowToShop,
@@ -40,6 +43,7 @@ export const HOW_TO_SHOP_PREDICATES: Record<
     shop.reach.serviceRadiusMiles !== null ||
     (!shop.reach.visit && !shop.onlineOnly),
   ships: (shop) => shop.reach.sellsOnline || shop.reach.shipsTo !== "NONE",
+  online: (shop) => shop.onlineOnly,
 };
 
 /** True when `shop` matches any of `how`; an empty list matches every shop. */
@@ -61,31 +65,6 @@ export function parseHow(raw: string | null | undefined): HowToShop[] {
 export function serializeHow(how: readonly HowToShop[]): string | null {
   const canonical = HOW_VALUES.filter((value) => how.includes(value));
   return canonical.length > 0 ? canonical.join(",") : null;
-}
-
-// ---------------------------------------------------------------------------
-// Online-only views (Phase 1 comparison)
-// ---------------------------------------------------------------------------
-
-/**
- * How online-only shops are shown, switchable live with `?online=`:
- * a side panel, a parcel icon near their home area, or a ships-to map.
- */
-export type OnlineView = "panel" | "pins" | "coverage";
-
-export const DEFAULT_ONLINE_VIEW: OnlineView = "pins";
-
-export const ONLINE_VIEWS: readonly { value: OnlineView; label: string }[] = [
-  { value: "panel", label: "Side panel" },
-  { value: "pins", label: "Map icon" },
-  { value: "coverage", label: "Ships-to map" },
-];
-
-/** `?online=` value, defaulting to `pins` for anything unknown or missing. */
-export function parseOnlineView(raw: string | null | undefined): OnlineView {
-  return ONLINE_VIEWS.some((view) => view.value === raw)
-    ? (raw as OnlineView)
-    : DEFAULT_ONLINE_VIEW;
 }
 
 // ---------------------------------------------------------------------------

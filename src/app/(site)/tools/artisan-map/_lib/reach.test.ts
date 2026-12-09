@@ -10,7 +10,6 @@ import {
   HOW_TO_SHOP_PREDICATES,
   matchesHow,
   parseHow,
-  parseOnlineView,
   serializeHow,
 } from "./reach";
 import { mapShop } from "./test-shop";
@@ -45,12 +44,21 @@ describe("HOW_TO_SHOP_PREDICATES", () => {
     assert.deepEqual(matching(mapShop({ reach: reach() })), ["local"]);
   });
 
-  it("an online-only shop is only ships", () => {
+  it("an online-only shop is ships and online only", () => {
     assert.deepEqual(
       matching(
         mapShop({ reach: reach({ sellsOnline: true }), onlineOnly: true }),
       ),
-      ["ships"],
+      ["ships", "online"],
+    );
+  });
+
+  it("a storefront that ships is not online only", () => {
+    assert.equal(
+      HOW_TO_SHOP_PREDICATES.online(
+        mapShop({ reach: reach({ visit: true, sellsOnline: true }) }),
+      ),
+      false,
     );
   });
 
@@ -90,17 +98,6 @@ describe("parseHow / serializeHow", () => {
       "visit",
       "ships",
     ]);
-  });
-});
-
-describe("parseOnlineView", () => {
-  it("reads each view and defaults to pins", () => {
-    assert.equal(parseOnlineView("panel"), "panel");
-    assert.equal(parseOnlineView("pins"), "pins");
-    assert.equal(parseOnlineView("coverage"), "coverage");
-    assert.equal(parseOnlineView("Panel"), "pins");
-    assert.equal(parseOnlineView(null), "pins");
-    assert.equal(parseOnlineView(undefined), "pins");
   });
 });
 

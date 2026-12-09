@@ -1,0 +1,65 @@
+/// How two shops (or a shop and a place) are tied together, as recorded by an
+/// admin at /admin/map-connections. Shown on the Artisan Map as solid links,
+/// ranked above the connections the map infers from shared tags.
+enum ShopConnectionKind {
+  /// Share a campus, building or block. Two-way.
+  SAME_PLACE
+  /// The people behind them are family. Two-way.
+  FAMILY
+  /// The `from` shop's work is sold at the target ("Stocks" read backwards).
+  SOLD_AT
+  /// Collaborate or partner regularly. Two-way.
+  WORKS_WITH
+  /// The `from` shop runs, or is opening, the target ("Run by" backwards).
+  RUNS
+}
+
+/// An admin-recorded tie from one shop to another shop or to a MapPlace.
+/// Exactly one of `toShopId` / `toPlaceId` is set (enforced by the router).
+/// A pair can have several rows, one per kind (e.g. SAME_PLACE and FAMILY).
+model ShopConnection {
+  id          String             @id @default(cuid())
+  fromShopId  String
+  fromShop    Shop               @relation("ShopConnectionsFrom", fields: [fromShopId], references: [id], onDelete: Cascade)
+  toShopId    String?
+  toShop      Shop?              @relation("ShopConnectionsTo", fields: [toShopId], references: [id], onDelete: Cascade)
+  toPlaceId   String?
+  toPlace     MapPlace?          @relation(fields: [toPlaceId], references: [id], onDelete: Cascade)
+  kind        ShopConnectionKind
+  /// Short public note shown on the map card, ≤ 200 chars.
+  note        String?
+  /// Plain User id (no relation), like other admin audit fields.
+  createdById String
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@index([fromShopId])
+  @@index([toShopId])
+  @@index([toPlaceId])
+}
+
+/// A place on the Artisan Map that isn't an artisan shop: a co-op, market,
+/// gallery or venue that shops connect to (e.g. "sold at"). Places are public
+/// venues, so they're pinned at their street address. Admin-managed.
+model MapPlace {
+  id               String           @id @default(cuid())
+  name             String
+  /// Short public description, ≤ 300 chars.
+  description      String?
+  website          String?
+  street           String?
+  city             String?
+  state            String?
+  zip              String?
+  latitude         Float?
+  longitude        Float?
+  /// "street" or "locality", as for ShopAddress.
+  geocodePrecision String?
+  geocodedAt       DateTime?
+  /// Not open yet: shown as "Opening soon" with a dashed pin.
+  upcoming         Boolean          @default(false)
+  createdById      String
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  connections      ShopConnection[]
+}

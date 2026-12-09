@@ -9,6 +9,7 @@ import { eventRouter } from "./routers/event";
 import { forumRouter } from "./routers/forum";
 import { forumSubredditRouter } from "./routers/forum-subreddit";
 import { inviteRouter } from "./routers/invite";
+import { mapConnectionRouter } from "./routers/map-connection";
 import { migrationRouter } from "./routers/migration";
 import { onboardingRouter } from "./routers/onboarding";
 import { pageSeoRouter } from "./routers/page-seo";
@@ -39,6 +40,7 @@ export const appRouter = createTRPCRouter({
   product: productRouter,
   productSync: productSyncRouter,
   shopApiToken: shopApiTokenRouter,
+  mapConnection: mapConnectionRouter,
   shopSector: shopSectorRouter,
   service: serviceRouter,
   migration: migrationRouter,

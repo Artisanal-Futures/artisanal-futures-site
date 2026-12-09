@@ -2,7 +2,7 @@
 
 import type { LucideIcon } from "lucide-react";
 import { useId } from "react";
-import { Car, Package, Store } from "lucide-react";
+import { Car, Globe, Package, Store } from "lucide-react";
 
 import type { HowToShop } from "../_lib/reach";
 import { cn } from "~/lib/utils";
@@ -13,10 +13,11 @@ const ICONS: Record<HowToShop, LucideIcon> = {
   visit: Store,
   local: Car,
   ships: Package,
+  online: Globe,
 };
 
 const chipClass =
-  "focus-visible:ring-ring/50 focus-visible:border-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px]";
+  "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2 pointer-coarse:h-11 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors";
 
 /** Toggles `value` in or out, keeping `HOW_TO_SHOP` order. */
 function toggleHow(selected: readonly HowToShop[], value: HowToShop) {
@@ -27,7 +28,7 @@ function toggleHow(selected: readonly HowToShop[], value: HowToShop) {
 }
 
 /**
- * "How to shop": visit in person, comes to you, or ships. Multi-select chips
+ * "How to shop": visit in person, comes to you, ships, or online only. Multi-select chips
  * with counts; nothing selected means every shop. Used in the desktop sidebar
  * and the mobile filters drawer.
  */
@@ -46,10 +47,7 @@ export function HowToShopFilter({
   const headingId = useId();
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <p
-        id={headingId}
-        className="text-muted-foreground text-xs font-semibold tracking-wide uppercase"
-      >
+      <p id={headingId} className="text-sm font-medium">
         How to shop
       </p>
       <div
@@ -85,8 +83,8 @@ export function HowToShopFilter({
               {label}
               <span
                 className={cn(
-                  "text-muted-foreground tabular-nums",
-                  count === 0 && !isOn && "opacity-60",
+                  "tabular-nums",
+                  isOn ? "text-foreground/80" : "text-muted-foreground",
                 )}
               >
                 {count}

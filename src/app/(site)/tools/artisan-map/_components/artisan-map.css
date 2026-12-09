@@ -1,48 +1,17 @@
-/* Artisan Map: MapLibre chrome overrides, scoped to the map wrapper. */
+/* Artisan Map: focus, MapLibre chrome overrides, scoped to the tool. */
 
-/* Popup: the shop card supplies its own surface, border and shadow. */
-.artisan-map-popup .maplibregl-popup-content {
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
-  border-radius: 0;
+/*
+ * One visible focus indicator for every control in the tool, including the
+ * popovers and drawers it portals out (they carry the class too). Unlayered,
+ * so it wins over the shared components' faint `outline-none` + ring.
+ */
+.artisan-map-focus :focus-visible,
+.artisan-map-focus:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
 }
 
-.artisan-map-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
-.artisan-map-popup.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
-.artisan-map-popup.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
-  border-top-color: var(--card);
-}
-
-.artisan-map-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip,
-.artisan-map-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
-.artisan-map-popup.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
-  border-bottom-color: var(--card);
-}
-
-.artisan-map-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip {
-  border-right-color: var(--card);
-}
-
-.artisan-map-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip {
-  border-left-color: var(--card);
-}
-
-/* Controls: match the site surfaces, including dark mode. */
-.artisan-map .maplibregl-ctrl-group {
-  background: var(--card);
-  border: 1px solid var(--border);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
-}
-
-.artisan-map .maplibregl-ctrl-group button + button {
-  border-top-color: var(--border);
-}
-
-.dark .artisan-map .maplibregl-ctrl button .maplibregl-ctrl-icon {
-  filter: invert(1) brightness(0.9);
-}
-
+/* Attribution: match the site surfaces, including dark mode. */
 .artisan-map .maplibregl-ctrl-attrib {
   background: color-mix(in oklab, var(--card) 85%, transparent);
   color: var(--muted-foreground);
@@ -60,6 +29,11 @@
   background: var(--card);
 }
 
+/* Stays above the phone's bottom sheet, which sets the inset. */
+.artisan-map .maplibregl-ctrl-bottom-right {
+  bottom: var(--artisan-map-bottom-inset, 0px);
+}
+
 /* "You are here" dot. */
 .artisan-map-user-dot {
   width: 16px;
@@ -71,4 +45,28 @@
     0 0 0 6px
       color-mix(in oklab, var(--artisan-map-user-color) 25%, transparent),
     0 1px 3px rgb(0 0 0 / 0.3);
+}
+
+/*
+ * "Online shops" toggle, after its panel closes: a ring that fades once, so
+ * the eye lands where the panel went. Opacity only, so it holds under reduced
+ * motion as a still ring that fades.
+ */
+.artisan-map-toggle-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px var(--foreground);
+  pointer-events: none;
+  opacity: 0;
+  animation: artisan-map-toggle-ring 1.2s cubic-bezier(0.7, 0, 0.84, 0);
+}
+
+@keyframes artisan-map-toggle-ring {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
