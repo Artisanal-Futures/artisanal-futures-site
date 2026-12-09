@@ -37,6 +37,9 @@ export const DIRECTORY_MAX = 300;
 
 /** Per directory entry. */
 export const DIRECTORY_ABOUT_MAX_CHARS = 300;
+
+/** Cap on the "about" text carried per shop in the map payload. */
+export const MAP_ABOUT_MAX_CHARS = 200;
 export const DIRECTORY_MAX_CATEGORIES = 5;
 export const DIRECTORY_MAX_SERVICES = 8;
 

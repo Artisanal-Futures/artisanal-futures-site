@@ -25,8 +25,8 @@ import {
 } from "~/server/geocoding/approximate-location";
 
 import {
+  aboutText,
   hasCollaboration,
-  plainOrNull,
   toCollaboration,
   uniqueStrings,
 } from "./text";
@@ -116,9 +116,7 @@ function toDirectoryShop(
     locality: formatLocality(shop.city, shop.state),
     locationType: shop.locationType,
     distanceMiles: distance === null ? null : round1(distance),
-    about:
-      plainOrNull(shop.bio, DIRECTORY_ABOUT_MAX_CHARS) ??
-      plainOrNull(shop.description, DIRECTORY_ABOUT_MAX_CHARS),
+    about: aboutText(shop.bio, shop.description, DIRECTORY_ABOUT_MAX_CHARS),
     categories: shop.categories.slice(0, DIRECTORY_MAX_CATEGORIES),
     attributeTags: uniqueStrings(shop.attributeTags),
     services: uniqueStrings(shop.services).slice(0, DIRECTORY_MAX_SERVICES),

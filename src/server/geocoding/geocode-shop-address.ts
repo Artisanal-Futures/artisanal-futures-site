@@ -452,3 +452,34 @@ export async function syncShopCoordinates(
 
   return found ? "located" : "not_found";
 }
+
+export type PlaceGeocodeOutcome =
+  | { status: "located"; lat: number; lng: number; precision: GeocodePrecision }
+  | { status: "not_found" | "failed" | "no_address" };
+
+/**
+ * Coordinates for an admin-recorded map place. Places are public venues, so
+ * unlike shops the street is used whenever it's given. Never throws; a street
+ * miss falls back to the locality.
+ */
+export async function geocodePlace(
+  input: GeocodeInput,
+  street?: string | null,
+): Promise<PlaceGeocodeOutcome> {
+  if (buildGeocodeQuery(input) === null) return { status: "no_address" };
+  try {
+    const { outcome, precision } = await lookupShop(input, clean(street));
+    if (outcome.status === "found") {
+      return {
+        status: "located",
+        lat: outcome.lat,
+        lng: outcome.lng,
+        precision,
+      };
+    }
+    return { status: outcome.status === "error" ? "failed" : "not_found" };
+  } catch (error) {
+    console.warn("[geocode] geocodePlace failed:", error);
+    return { status: "failed" };
+  }
+}

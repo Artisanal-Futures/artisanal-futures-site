@@ -216,6 +216,37 @@ exports.Prisma.PlatformInviteScalarFieldEnum = {
   skipOnboarding: 'skipOnboarding'
 };
 
+exports.Prisma.ShopConnectionScalarFieldEnum = {
+  id: 'id',
+  fromShopId: 'fromShopId',
+  toShopId: 'toShopId',
+  toPlaceId: 'toPlaceId',
+  kind: 'kind',
+  note: 'note',
+  createdById: 'createdById',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.MapPlaceScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  description: 'description',
+  website: 'website',
+  street: 'street',
+  city: 'city',
+  state: 'state',
+  zip: 'zip',
+  latitude: 'latitude',
+  longitude: 'longitude',
+  geocodePrecision: 'geocodePrecision',
+  geocodedAt: 'geocodedAt',
+  upcoming: 'upcoming',
+  createdById: 'createdById',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.ProductSyncRunScalarFieldEnum = {
   id: 'id',
   shopId: 'shopId',
@@ -1017,6 +1048,14 @@ exports.Role = exports.$Enums.Role = {
   MANAGER: 'MANAGER'
 };
 
+exports.ShopConnectionKind = exports.$Enums.ShopConnectionKind = {
+  SAME_PLACE: 'SAME_PLACE',
+  FAMILY: 'FAMILY',
+  SOLD_AT: 'SOLD_AT',
+  WORKS_WITH: 'WORKS_WITH',
+  RUNS: 'RUNS'
+};
+
 exports.ProductScrapeMethod = exports.$Enums.ProductScrapeMethod = {
   MANUAL: 'MANUAL',
   WORDPRESS: 'WORDPRESS',
@@ -1205,6 +1244,8 @@ exports.Prisma.ModelName = {
   Vote: 'Vote',
   CommentVote: 'CommentVote',
   PlatformInvite: 'PlatformInvite',
+  ShopConnection: 'ShopConnection',
+  MapPlace: 'MapPlace',
   ProductSyncRun: 'ProductSyncRun',
   ProductSyncProposal: 'ProductSyncProposal',
   Service: 'Service',

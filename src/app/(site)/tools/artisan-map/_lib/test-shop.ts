@@ -37,6 +37,7 @@ export function mapShop(overrides: Partial<MapShop> = {}): MapShop {
     website: null,
     email: null,
     phone: null,
+    about: null,
     attributeTags: [],
     sector: "other",
     locality: null,

@@ -65,6 +65,20 @@ export type CommentVote = $Result.DefaultSelection<Prisma.$CommentVotePayload>
  */
 export type PlatformInvite = $Result.DefaultSelection<Prisma.$PlatformInvitePayload>
 /**
+ * Model ShopConnection
+ * An admin-recorded tie from one shop to another shop or to a MapPlace.
+ * Exactly one of `toShopId` / `toPlaceId` is set (enforced by the router).
+ * A pair can have several rows, one per kind (e.g. SAME_PLACE and FAMILY).
+ */
+export type ShopConnection = $Result.DefaultSelection<Prisma.$ShopConnectionPayload>
+/**
+ * Model MapPlace
+ * A place on the Artisan Map that isn't an artisan shop: a co-op, market,
+ * gallery or venue that shops connect to (e.g. "sold at"). Places are public
+ * venues, so they're pinned at their street address. Admin-managed.
+ */
+export type MapPlace = $Result.DefaultSelection<Prisma.$MapPlacePayload>
+/**
  * Model ProductSyncRun
  * A single scheduled (or manually triggered) attempt to re-read a shop's
  * storefront and work out what changed. A run never touches the live catalog
@@ -376,6 +390,17 @@ export const VoteType: {
 export type VoteType = (typeof VoteType)[keyof typeof VoteType]
 
 
+export const ShopConnectionKind: {
+  SAME_PLACE: 'SAME_PLACE',
+  FAMILY: 'FAMILY',
+  SOLD_AT: 'SOLD_AT',
+  WORKS_WITH: 'WORKS_WITH',
+  RUNS: 'RUNS'
+};
+
+export type ShopConnectionKind = (typeof ShopConnectionKind)[keyof typeof ShopConnectionKind]
+
+
 export const SyncRunStatus: {
   RUNNING: 'RUNNING',
   PENDING_REVIEW: 'PENDING_REVIEW',
@@ -650,6 +675,10 @@ export const CategoryType: typeof $Enums.CategoryType
 export type VoteType = $Enums.VoteType
 
 export const VoteType: typeof $Enums.VoteType
+
+export type ShopConnectionKind = $Enums.ShopConnectionKind
+
+export const ShopConnectionKind: typeof $Enums.ShopConnectionKind
 
 export type SyncRunStatus = $Enums.SyncRunStatus
 
@@ -964,6 +993,26 @@ export class PrismaClient<
     * ```
     */
   get platformInvite(): Prisma.PlatformInviteDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.shopConnection`: Exposes CRUD operations for the **ShopConnection** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more ShopConnections
+    * const shopConnections = await prisma.shopConnection.findMany()
+    * ```
+    */
+  get shopConnection(): Prisma.ShopConnectionDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.mapPlace`: Exposes CRUD operations for the **MapPlace** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more MapPlaces
+    * const mapPlaces = await prisma.mapPlace.findMany()
+    * ```
+    */
+  get mapPlace(): Prisma.MapPlaceDelegate<ExtArgs, ClientOptions>;
 
   /**
    * `prisma.productSyncRun`: Exposes CRUD operations for the **ProductSyncRun** model.
@@ -1925,6 +1974,8 @@ export namespace Prisma {
     Vote: 'Vote',
     CommentVote: 'CommentVote',
     PlatformInvite: 'PlatformInvite',
+    ShopConnection: 'ShopConnection',
+    MapPlace: 'MapPlace',
     ProductSyncRun: 'ProductSyncRun',
     ProductSyncProposal: 'ProductSyncProposal',
     Service: 'Service',
@@ -1994,7 +2045,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "outboundClick" | "category" | "event" | "subreddit" | "subscription" | "post" | "forumComment" | "vote" | "commentVote" | "platformInvite" | "productSyncRun" | "productSyncProposal" | "service" | "product" | "siteSettings" | "pageSeo" | "shopSector" | "shop" | "shopAddress" | "shopPrivateContact" | "shopApiToken" | "member" | "message" | "conversation" | "profile" | "server" | "channel" | "directMessage" | "depot" | "address" | "schedule" | "driver" | "vehicle" | "break" | "client" | "job" | "route" | "optimizedRoutePath" | "optimizedStop" | "survey" | "guestSurvey" | "artisanSurvey" | "generatedImages" | "generationSurvey" | "variation" | "modification" | "upcycleResult" | "upcycleQuestion" | "notification" | "upcycleRating" | "generationJob" | "trainingDataSet" | "trainingImage" | "trainingJob" | "trainingModel" | "websiteProvision" | "example" | "account" | "session" | "user" | "verification"
+      modelProps: "outboundClick" | "category" | "event" | "subreddit" | "subscription" | "post" | "forumComment" | "vote" | "commentVote" | "platformInvite" | "shopConnection" | "mapPlace" | "productSyncRun" | "productSyncProposal" | "service" | "product" | "siteSettings" | "pageSeo" | "shopSector" | "shop" | "shopAddress" | "shopPrivateContact" | "shopApiToken" | "member" | "message" | "conversation" | "profile" | "server" | "channel" | "directMessage" | "depot" | "address" | "schedule" | "driver" | "vehicle" | "break" | "client" | "job" | "route" | "optimizedRoutePath" | "optimizedStop" | "survey" | "guestSurvey" | "artisanSurvey" | "generatedImages" | "generationSurvey" | "variation" | "modification" | "upcycleResult" | "upcycleQuestion" | "notification" | "upcycleRating" | "generationJob" | "trainingDataSet" | "trainingImage" | "trainingJob" | "trainingModel" | "websiteProvision" | "example" | "account" | "session" | "user" | "verification"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -2735,6 +2786,154 @@ export namespace Prisma {
           count: {
             args: Prisma.PlatformInviteCountArgs<ExtArgs>
             result: $Utils.Optional<PlatformInviteCountAggregateOutputType> | number
+          }
+        }
+      }
+      ShopConnection: {
+        payload: Prisma.$ShopConnectionPayload<ExtArgs>
+        fields: Prisma.ShopConnectionFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.ShopConnectionFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopConnectionPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.ShopConnectionFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopConnectionPayload>
+          }
+          findFirst: {
+            args: Prisma.ShopConnectionFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopConnectionPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.ShopConnectionFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopConnectionPayload>
+          }
+          findMany: {
+            args: Prisma.ShopConnectionFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopConnectionPayload>[]
+          }
+          create: {
+            args: Prisma.ShopConnectionCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopConnectionPayload>
+          }
+          createMany: {
+            args: Prisma.ShopConnectionCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.ShopConnectionCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopConnectionPayload>[]
+          }
+          delete: {
+            args: Prisma.ShopConnectionDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopConnectionPayload>
+          }
+          update: {
+            args: Prisma.ShopConnectionUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopConnectionPayload>
+          }
+          deleteMany: {
+            args: Prisma.ShopConnectionDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.ShopConnectionUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.ShopConnectionUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopConnectionPayload>[]
+          }
+          upsert: {
+            args: Prisma.ShopConnectionUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ShopConnectionPayload>
+          }
+          aggregate: {
+            args: Prisma.ShopConnectionAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateShopConnection>
+          }
+          groupBy: {
+            args: Prisma.ShopConnectionGroupByArgs<ExtArgs>
+            result: $Utils.Optional<ShopConnectionGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.ShopConnectionCountArgs<ExtArgs>
+            result: $Utils.Optional<ShopConnectionCountAggregateOutputType> | number
+          }
+        }
+      }
+      MapPlace: {
+        payload: Prisma.$MapPlacePayload<ExtArgs>
+        fields: Prisma.MapPlaceFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.MapPlaceFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MapPlacePayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.MapPlaceFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MapPlacePayload>
+          }
+          findFirst: {
+            args: Prisma.MapPlaceFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MapPlacePayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.MapPlaceFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MapPlacePayload>
+          }
+          findMany: {
+            args: Prisma.MapPlaceFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MapPlacePayload>[]
+          }
+          create: {
+            args: Prisma.MapPlaceCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MapPlacePayload>
+          }
+          createMany: {
+            args: Prisma.MapPlaceCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.MapPlaceCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MapPlacePayload>[]
+          }
+          delete: {
+            args: Prisma.MapPlaceDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MapPlacePayload>
+          }
+          update: {
+            args: Prisma.MapPlaceUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MapPlacePayload>
+          }
+          deleteMany: {
+            args: Prisma.MapPlaceDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.MapPlaceUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.MapPlaceUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MapPlacePayload>[]
+          }
+          upsert: {
+            args: Prisma.MapPlaceUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MapPlacePayload>
+          }
+          aggregate: {
+            args: Prisma.MapPlaceAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateMapPlace>
+          }
+          groupBy: {
+            args: Prisma.MapPlaceGroupByArgs<ExtArgs>
+            result: $Utils.Optional<MapPlaceGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.MapPlaceCountArgs<ExtArgs>
+            result: $Utils.Optional<MapPlaceCountAggregateOutputType> | number
           }
         }
       }
@@ -6618,6 +6817,8 @@ export namespace Prisma {
     vote?: VoteOmit
     commentVote?: CommentVoteOmit
     platformInvite?: PlatformInviteOmit
+    shopConnection?: ShopConnectionOmit
+    mapPlace?: MapPlaceOmit
     productSyncRun?: ProductSyncRunOmit
     productSyncProposal?: ProductSyncProposalOmit
     service?: ServiceOmit
@@ -6914,6 +7115,37 @@ export namespace Prisma {
 
 
   /**
+   * Count Type MapPlaceCountOutputType
+   */
+
+  export type MapPlaceCountOutputType = {
+    connections: number
+  }
+
+  export type MapPlaceCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    connections?: boolean | MapPlaceCountOutputTypeCountConnectionsArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * MapPlaceCountOutputType without action
+   */
+  export type MapPlaceCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MapPlaceCountOutputType
+     */
+    select?: MapPlaceCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * MapPlaceCountOutputType without action
+   */
+  export type MapPlaceCountOutputTypeCountConnectionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ShopConnectionWhereInput
+  }
+
+
+  /**
    * Count Type ProductSyncRunCountOutputType
    */
 
@@ -7076,6 +7308,8 @@ export namespace Prisma {
     syncRuns: number
     outboundClicks: number
     apiTokens: number
+    connectionsFrom: number
+    connectionsTo: number
   }
 
   export type ShopCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -7086,6 +7320,8 @@ export namespace Prisma {
     syncRuns?: boolean | ShopCountOutputTypeCountSyncRunsArgs
     outboundClicks?: boolean | ShopCountOutputTypeCountOutboundClicksArgs
     apiTokens?: boolean | ShopCountOutputTypeCountApiTokensArgs
+    connectionsFrom?: boolean | ShopCountOutputTypeCountConnectionsFromArgs
+    connectionsTo?: boolean | ShopCountOutputTypeCountConnectionsToArgs
   }
 
   // Custom InputTypes
@@ -7146,6 +7382,20 @@ export namespace Prisma {
    */
   export type ShopCountOutputTypeCountApiTokensArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: ShopApiTokenWhereInput
+  }
+
+  /**
+   * ShopCountOutputType without action
+   */
+  export type ShopCountOutputTypeCountConnectionsFromArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ShopConnectionWhereInput
+  }
+
+  /**
+   * ShopCountOutputType without action
+   */
+  export type ShopCountOutputTypeCountConnectionsToArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ShopConnectionWhereInput
   }
 
 
@@ -19188,6 +19438,2436 @@ export namespace Prisma {
 
 
   /**
+   * Model ShopConnection
+   */
+
+  export type AggregateShopConnection = {
+    _count: ShopConnectionCountAggregateOutputType | null
+    _min: ShopConnectionMinAggregateOutputType | null
+    _max: ShopConnectionMaxAggregateOutputType | null
+  }
+
+  export type ShopConnectionMinAggregateOutputType = {
+    id: string | null
+    fromShopId: string | null
+    toShopId: string | null
+    toPlaceId: string | null
+    kind: $Enums.ShopConnectionKind | null
+    note: string | null
+    createdById: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ShopConnectionMaxAggregateOutputType = {
+    id: string | null
+    fromShopId: string | null
+    toShopId: string | null
+    toPlaceId: string | null
+    kind: $Enums.ShopConnectionKind | null
+    note: string | null
+    createdById: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ShopConnectionCountAggregateOutputType = {
+    id: number
+    fromShopId: number
+    toShopId: number
+    toPlaceId: number
+    kind: number
+    note: number
+    createdById: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type ShopConnectionMinAggregateInputType = {
+    id?: true
+    fromShopId?: true
+    toShopId?: true
+    toPlaceId?: true
+    kind?: true
+    note?: true
+    createdById?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ShopConnectionMaxAggregateInputType = {
+    id?: true
+    fromShopId?: true
+    toShopId?: true
+    toPlaceId?: true
+    kind?: true
+    note?: true
+    createdById?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ShopConnectionCountAggregateInputType = {
+    id?: true
+    fromShopId?: true
+    toShopId?: true
+    toPlaceId?: true
+    kind?: true
+    note?: true
+    createdById?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type ShopConnectionAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ShopConnection to aggregate.
+     */
+    where?: ShopConnectionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ShopConnections to fetch.
+     */
+    orderBy?: ShopConnectionOrderByWithRelationInput | ShopConnectionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: ShopConnectionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ShopConnections from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ShopConnections.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned ShopConnections
+    **/
+    _count?: true | ShopConnectionCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: ShopConnectionMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: ShopConnectionMaxAggregateInputType
+  }
+
+  export type GetShopConnectionAggregateType<T extends ShopConnectionAggregateArgs> = {
+        [P in keyof T & keyof AggregateShopConnection]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateShopConnection[P]>
+      : GetScalarType<T[P], AggregateShopConnection[P]>
+  }
+
+
+
+
+  export type ShopConnectionGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ShopConnectionWhereInput
+    orderBy?: ShopConnectionOrderByWithAggregationInput | ShopConnectionOrderByWithAggregationInput[]
+    by: ShopConnectionScalarFieldEnum[] | ShopConnectionScalarFieldEnum
+    having?: ShopConnectionScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: ShopConnectionCountAggregateInputType | true
+    _min?: ShopConnectionMinAggregateInputType
+    _max?: ShopConnectionMaxAggregateInputType
+  }
+
+  export type ShopConnectionGroupByOutputType = {
+    id: string
+    fromShopId: string
+    toShopId: string | null
+    toPlaceId: string | null
+    kind: $Enums.ShopConnectionKind
+    note: string | null
+    createdById: string
+    createdAt: Date
+    updatedAt: Date
+    _count: ShopConnectionCountAggregateOutputType | null
+    _min: ShopConnectionMinAggregateOutputType | null
+    _max: ShopConnectionMaxAggregateOutputType | null
+  }
+
+  type GetShopConnectionGroupByPayload<T extends ShopConnectionGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<ShopConnectionGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof ShopConnectionGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], ShopConnectionGroupByOutputType[P]>
+            : GetScalarType<T[P], ShopConnectionGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type ShopConnectionSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    fromShopId?: boolean
+    toShopId?: boolean
+    toPlaceId?: boolean
+    kind?: boolean
+    note?: boolean
+    createdById?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    fromShop?: boolean | ShopDefaultArgs<ExtArgs>
+    toShop?: boolean | ShopConnection$toShopArgs<ExtArgs>
+    toPlace?: boolean | ShopConnection$toPlaceArgs<ExtArgs>
+  }, ExtArgs["result"]["shopConnection"]>
+
+  export type ShopConnectionSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    fromShopId?: boolean
+    toShopId?: boolean
+    toPlaceId?: boolean
+    kind?: boolean
+    note?: boolean
+    createdById?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    fromShop?: boolean | ShopDefaultArgs<ExtArgs>
+    toShop?: boolean | ShopConnection$toShopArgs<ExtArgs>
+    toPlace?: boolean | ShopConnection$toPlaceArgs<ExtArgs>
+  }, ExtArgs["result"]["shopConnection"]>
+
+  export type ShopConnectionSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    fromShopId?: boolean
+    toShopId?: boolean
+    toPlaceId?: boolean
+    kind?: boolean
+    note?: boolean
+    createdById?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    fromShop?: boolean | ShopDefaultArgs<ExtArgs>
+    toShop?: boolean | ShopConnection$toShopArgs<ExtArgs>
+    toPlace?: boolean | ShopConnection$toPlaceArgs<ExtArgs>
+  }, ExtArgs["result"]["shopConnection"]>
+
+  export type ShopConnectionSelectScalar = {
+    id?: boolean
+    fromShopId?: boolean
+    toShopId?: boolean
+    toPlaceId?: boolean
+    kind?: boolean
+    note?: boolean
+    createdById?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type ShopConnectionOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "fromShopId" | "toShopId" | "toPlaceId" | "kind" | "note" | "createdById" | "createdAt" | "updatedAt", ExtArgs["result"]["shopConnection"]>
+  export type ShopConnectionInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    fromShop?: boolean | ShopDefaultArgs<ExtArgs>
+    toShop?: boolean | ShopConnection$toShopArgs<ExtArgs>
+    toPlace?: boolean | ShopConnection$toPlaceArgs<ExtArgs>
+  }
+  export type ShopConnectionIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    fromShop?: boolean | ShopDefaultArgs<ExtArgs>
+    toShop?: boolean | ShopConnection$toShopArgs<ExtArgs>
+    toPlace?: boolean | ShopConnection$toPlaceArgs<ExtArgs>
+  }
+  export type ShopConnectionIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    fromShop?: boolean | ShopDefaultArgs<ExtArgs>
+    toShop?: boolean | ShopConnection$toShopArgs<ExtArgs>
+    toPlace?: boolean | ShopConnection$toPlaceArgs<ExtArgs>
+  }
+
+  export type $ShopConnectionPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "ShopConnection"
+    objects: {
+      fromShop: Prisma.$ShopPayload<ExtArgs>
+      toShop: Prisma.$ShopPayload<ExtArgs> | null
+      toPlace: Prisma.$MapPlacePayload<ExtArgs> | null
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      fromShopId: string
+      toShopId: string | null
+      toPlaceId: string | null
+      kind: $Enums.ShopConnectionKind
+      /**
+       * Short public note shown on the map card, ≤ 200 chars.
+       */
+      note: string | null
+      /**
+       * Plain User id (no relation), like other admin audit fields.
+       */
+      createdById: string
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["shopConnection"]>
+    composites: {}
+  }
+
+  type ShopConnectionGetPayload<S extends boolean | null | undefined | ShopConnectionDefaultArgs> = $Result.GetResult<Prisma.$ShopConnectionPayload, S>
+
+  type ShopConnectionCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<ShopConnectionFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: ShopConnectionCountAggregateInputType | true
+    }
+
+  export interface ShopConnectionDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['ShopConnection'], meta: { name: 'ShopConnection' } }
+    /**
+     * Find zero or one ShopConnection that matches the filter.
+     * @param {ShopConnectionFindUniqueArgs} args - Arguments to find a ShopConnection
+     * @example
+     * // Get one ShopConnection
+     * const shopConnection = await prisma.shopConnection.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends ShopConnectionFindUniqueArgs>(args: SelectSubset<T, ShopConnectionFindUniqueArgs<ExtArgs>>): Prisma__ShopConnectionClient<$Result.GetResult<Prisma.$ShopConnectionPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one ShopConnection that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {ShopConnectionFindUniqueOrThrowArgs} args - Arguments to find a ShopConnection
+     * @example
+     * // Get one ShopConnection
+     * const shopConnection = await prisma.shopConnection.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends ShopConnectionFindUniqueOrThrowArgs>(args: SelectSubset<T, ShopConnectionFindUniqueOrThrowArgs<ExtArgs>>): Prisma__ShopConnectionClient<$Result.GetResult<Prisma.$ShopConnectionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first ShopConnection that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ShopConnectionFindFirstArgs} args - Arguments to find a ShopConnection
+     * @example
+     * // Get one ShopConnection
+     * const shopConnection = await prisma.shopConnection.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends ShopConnectionFindFirstArgs>(args?: SelectSubset<T, ShopConnectionFindFirstArgs<ExtArgs>>): Prisma__ShopConnectionClient<$Result.GetResult<Prisma.$ShopConnectionPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first ShopConnection that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ShopConnectionFindFirstOrThrowArgs} args - Arguments to find a ShopConnection
+     * @example
+     * // Get one ShopConnection
+     * const shopConnection = await prisma.shopConnection.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends ShopConnectionFindFirstOrThrowArgs>(args?: SelectSubset<T, ShopConnectionFindFirstOrThrowArgs<ExtArgs>>): Prisma__ShopConnectionClient<$Result.GetResult<Prisma.$ShopConnectionPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more ShopConnections that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ShopConnectionFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all ShopConnections
+     * const shopConnections = await prisma.shopConnection.findMany()
+     * 
+     * // Get first 10 ShopConnections
+     * const shopConnections = await prisma.shopConnection.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const shopConnectionWithIdOnly = await prisma.shopConnection.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends ShopConnectionFindManyArgs>(args?: SelectSubset<T, ShopConnectionFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ShopConnectionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a ShopConnection.
+     * @param {ShopConnectionCreateArgs} args - Arguments to create a ShopConnection.
+     * @example
+     * // Create one ShopConnection
+     * const ShopConnection = await prisma.shopConnection.create({
+     *   data: {
+     *     // ... data to create a ShopConnection
+     *   }
+     * })
+     * 
+     */
+    create<T extends ShopConnectionCreateArgs>(args: SelectSubset<T, ShopConnectionCreateArgs<ExtArgs>>): Prisma__ShopConnectionClient<$Result.GetResult<Prisma.$ShopConnectionPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many ShopConnections.
+     * @param {ShopConnectionCreateManyArgs} args - Arguments to create many ShopConnections.
+     * @example
+     * // Create many ShopConnections
+     * const shopConnection = await prisma.shopConnection.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends ShopConnectionCreateManyArgs>(args?: SelectSubset<T, ShopConnectionCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many ShopConnections and returns the data saved in the database.
+     * @param {ShopConnectionCreateManyAndReturnArgs} args - Arguments to create many ShopConnections.
+     * @example
+     * // Create many ShopConnections
+     * const shopConnection = await prisma.shopConnection.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many ShopConnections and only return the `id`
+     * const shopConnectionWithIdOnly = await prisma.shopConnection.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends ShopConnectionCreateManyAndReturnArgs>(args?: SelectSubset<T, ShopConnectionCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ShopConnectionPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a ShopConnection.
+     * @param {ShopConnectionDeleteArgs} args - Arguments to delete one ShopConnection.
+     * @example
+     * // Delete one ShopConnection
+     * const ShopConnection = await prisma.shopConnection.delete({
+     *   where: {
+     *     // ... filter to delete one ShopConnection
+     *   }
+     * })
+     * 
+     */
+    delete<T extends ShopConnectionDeleteArgs>(args: SelectSubset<T, ShopConnectionDeleteArgs<ExtArgs>>): Prisma__ShopConnectionClient<$Result.GetResult<Prisma.$ShopConnectionPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one ShopConnection.
+     * @param {ShopConnectionUpdateArgs} args - Arguments to update one ShopConnection.
+     * @example
+     * // Update one ShopConnection
+     * const shopConnection = await prisma.shopConnection.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends ShopConnectionUpdateArgs>(args: SelectSubset<T, ShopConnectionUpdateArgs<ExtArgs>>): Prisma__ShopConnectionClient<$Result.GetResult<Prisma.$ShopConnectionPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more ShopConnections.
+     * @param {ShopConnectionDeleteManyArgs} args - Arguments to filter ShopConnections to delete.
+     * @example
+     * // Delete a few ShopConnections
+     * const { count } = await prisma.shopConnection.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends ShopConnectionDeleteManyArgs>(args?: SelectSubset<T, ShopConnectionDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ShopConnections.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ShopConnectionUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many ShopConnections
+     * const shopConnection = await prisma.shopConnection.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends ShopConnectionUpdateManyArgs>(args: SelectSubset<T, ShopConnectionUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ShopConnections and returns the data updated in the database.
+     * @param {ShopConnectionUpdateManyAndReturnArgs} args - Arguments to update many ShopConnections.
+     * @example
+     * // Update many ShopConnections
+     * const shopConnection = await prisma.shopConnection.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more ShopConnections and only return the `id`
+     * const shopConnectionWithIdOnly = await prisma.shopConnection.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends ShopConnectionUpdateManyAndReturnArgs>(args: SelectSubset<T, ShopConnectionUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ShopConnectionPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one ShopConnection.
+     * @param {ShopConnectionUpsertArgs} args - Arguments to update or create a ShopConnection.
+     * @example
+     * // Update or create a ShopConnection
+     * const shopConnection = await prisma.shopConnection.upsert({
+     *   create: {
+     *     // ... data to create a ShopConnection
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the ShopConnection we want to update
+     *   }
+     * })
+     */
+    upsert<T extends ShopConnectionUpsertArgs>(args: SelectSubset<T, ShopConnectionUpsertArgs<ExtArgs>>): Prisma__ShopConnectionClient<$Result.GetResult<Prisma.$ShopConnectionPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of ShopConnections.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ShopConnectionCountArgs} args - Arguments to filter ShopConnections to count.
+     * @example
+     * // Count the number of ShopConnections
+     * const count = await prisma.shopConnection.count({
+     *   where: {
+     *     // ... the filter for the ShopConnections we want to count
+     *   }
+     * })
+    **/
+    count<T extends ShopConnectionCountArgs>(
+      args?: Subset<T, ShopConnectionCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], ShopConnectionCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a ShopConnection.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ShopConnectionAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends ShopConnectionAggregateArgs>(args: Subset<T, ShopConnectionAggregateArgs>): Prisma.PrismaPromise<GetShopConnectionAggregateType<T>>
+
+    /**
+     * Group by ShopConnection.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ShopConnectionGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends ShopConnectionGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: ShopConnectionGroupByArgs['orderBy'] }
+        : { orderBy?: ShopConnectionGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, ShopConnectionGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetShopConnectionGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the ShopConnection model
+   */
+  readonly fields: ShopConnectionFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for ShopConnection.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__ShopConnectionClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    fromShop<T extends ShopDefaultArgs<ExtArgs> = {}>(args?: Subset<T, ShopDefaultArgs<ExtArgs>>): Prisma__ShopClient<$Result.GetResult<Prisma.$ShopPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    toShop<T extends ShopConnection$toShopArgs<ExtArgs> = {}>(args?: Subset<T, ShopConnection$toShopArgs<ExtArgs>>): Prisma__ShopClient<$Result.GetResult<Prisma.$ShopPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    toPlace<T extends ShopConnection$toPlaceArgs<ExtArgs> = {}>(args?: Subset<T, ShopConnection$toPlaceArgs<ExtArgs>>): Prisma__MapPlaceClient<$Result.GetResult<Prisma.$MapPlacePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the ShopConnection model
+   */
+  interface ShopConnectionFieldRefs {
+    readonly id: FieldRef<"ShopConnection", 'String'>
+    readonly fromShopId: FieldRef<"ShopConnection", 'String'>
+    readonly toShopId: FieldRef<"ShopConnection", 'String'>
+    readonly toPlaceId: FieldRef<"ShopConnection", 'String'>
+    readonly kind: FieldRef<"ShopConnection", 'ShopConnectionKind'>
+    readonly note: FieldRef<"ShopConnection", 'String'>
+    readonly createdById: FieldRef<"ShopConnection", 'String'>
+    readonly createdAt: FieldRef<"ShopConnection", 'DateTime'>
+    readonly updatedAt: FieldRef<"ShopConnection", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * ShopConnection findUnique
+   */
+  export type ShopConnectionFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopConnection
+     */
+    select?: ShopConnectionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopConnection
+     */
+    omit?: ShopConnectionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopConnectionInclude<ExtArgs> | null
+    /**
+     * Filter, which ShopConnection to fetch.
+     */
+    where: ShopConnectionWhereUniqueInput
+  }
+
+  /**
+   * ShopConnection findUniqueOrThrow
+   */
+  export type ShopConnectionFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopConnection
+     */
+    select?: ShopConnectionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopConnection
+     */
+    omit?: ShopConnectionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopConnectionInclude<ExtArgs> | null
+    /**
+     * Filter, which ShopConnection to fetch.
+     */
+    where: ShopConnectionWhereUniqueInput
+  }
+
+  /**
+   * ShopConnection findFirst
+   */
+  export type ShopConnectionFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopConnection
+     */
+    select?: ShopConnectionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopConnection
+     */
+    omit?: ShopConnectionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopConnectionInclude<ExtArgs> | null
+    /**
+     * Filter, which ShopConnection to fetch.
+     */
+    where?: ShopConnectionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ShopConnections to fetch.
+     */
+    orderBy?: ShopConnectionOrderByWithRelationInput | ShopConnectionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ShopConnections.
+     */
+    cursor?: ShopConnectionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ShopConnections from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ShopConnections.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ShopConnections.
+     */
+    distinct?: ShopConnectionScalarFieldEnum | ShopConnectionScalarFieldEnum[]
+  }
+
+  /**
+   * ShopConnection findFirstOrThrow
+   */
+  export type ShopConnectionFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopConnection
+     */
+    select?: ShopConnectionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopConnection
+     */
+    omit?: ShopConnectionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopConnectionInclude<ExtArgs> | null
+    /**
+     * Filter, which ShopConnection to fetch.
+     */
+    where?: ShopConnectionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ShopConnections to fetch.
+     */
+    orderBy?: ShopConnectionOrderByWithRelationInput | ShopConnectionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ShopConnections.
+     */
+    cursor?: ShopConnectionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ShopConnections from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ShopConnections.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ShopConnections.
+     */
+    distinct?: ShopConnectionScalarFieldEnum | ShopConnectionScalarFieldEnum[]
+  }
+
+  /**
+   * ShopConnection findMany
+   */
+  export type ShopConnectionFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopConnection
+     */
+    select?: ShopConnectionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopConnection
+     */
+    omit?: ShopConnectionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopConnectionInclude<ExtArgs> | null
+    /**
+     * Filter, which ShopConnections to fetch.
+     */
+    where?: ShopConnectionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ShopConnections to fetch.
+     */
+    orderBy?: ShopConnectionOrderByWithRelationInput | ShopConnectionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing ShopConnections.
+     */
+    cursor?: ShopConnectionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ShopConnections from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ShopConnections.
+     */
+    skip?: number
+    distinct?: ShopConnectionScalarFieldEnum | ShopConnectionScalarFieldEnum[]
+  }
+
+  /**
+   * ShopConnection create
+   */
+  export type ShopConnectionCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopConnection
+     */
+    select?: ShopConnectionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopConnection
+     */
+    omit?: ShopConnectionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopConnectionInclude<ExtArgs> | null
+    /**
+     * The data needed to create a ShopConnection.
+     */
+    data: XOR<ShopConnectionCreateInput, ShopConnectionUncheckedCreateInput>
+  }
+
+  /**
+   * ShopConnection createMany
+   */
+  export type ShopConnectionCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many ShopConnections.
+     */
+    data: ShopConnectionCreateManyInput | ShopConnectionCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * ShopConnection createManyAndReturn
+   */
+  export type ShopConnectionCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopConnection
+     */
+    select?: ShopConnectionSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopConnection
+     */
+    omit?: ShopConnectionOmit<ExtArgs> | null
+    /**
+     * The data used to create many ShopConnections.
+     */
+    data: ShopConnectionCreateManyInput | ShopConnectionCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopConnectionIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * ShopConnection update
+   */
+  export type ShopConnectionUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopConnection
+     */
+    select?: ShopConnectionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopConnection
+     */
+    omit?: ShopConnectionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopConnectionInclude<ExtArgs> | null
+    /**
+     * The data needed to update a ShopConnection.
+     */
+    data: XOR<ShopConnectionUpdateInput, ShopConnectionUncheckedUpdateInput>
+    /**
+     * Choose, which ShopConnection to update.
+     */
+    where: ShopConnectionWhereUniqueInput
+  }
+
+  /**
+   * ShopConnection updateMany
+   */
+  export type ShopConnectionUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update ShopConnections.
+     */
+    data: XOR<ShopConnectionUpdateManyMutationInput, ShopConnectionUncheckedUpdateManyInput>
+    /**
+     * Filter which ShopConnections to update
+     */
+    where?: ShopConnectionWhereInput
+    /**
+     * Limit how many ShopConnections to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * ShopConnection updateManyAndReturn
+   */
+  export type ShopConnectionUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopConnection
+     */
+    select?: ShopConnectionSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopConnection
+     */
+    omit?: ShopConnectionOmit<ExtArgs> | null
+    /**
+     * The data used to update ShopConnections.
+     */
+    data: XOR<ShopConnectionUpdateManyMutationInput, ShopConnectionUncheckedUpdateManyInput>
+    /**
+     * Filter which ShopConnections to update
+     */
+    where?: ShopConnectionWhereInput
+    /**
+     * Limit how many ShopConnections to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopConnectionIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * ShopConnection upsert
+   */
+  export type ShopConnectionUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopConnection
+     */
+    select?: ShopConnectionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopConnection
+     */
+    omit?: ShopConnectionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopConnectionInclude<ExtArgs> | null
+    /**
+     * The filter to search for the ShopConnection to update in case it exists.
+     */
+    where: ShopConnectionWhereUniqueInput
+    /**
+     * In case the ShopConnection found by the `where` argument doesn't exist, create a new ShopConnection with this data.
+     */
+    create: XOR<ShopConnectionCreateInput, ShopConnectionUncheckedCreateInput>
+    /**
+     * In case the ShopConnection was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<ShopConnectionUpdateInput, ShopConnectionUncheckedUpdateInput>
+  }
+
+  /**
+   * ShopConnection delete
+   */
+  export type ShopConnectionDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopConnection
+     */
+    select?: ShopConnectionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopConnection
+     */
+    omit?: ShopConnectionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopConnectionInclude<ExtArgs> | null
+    /**
+     * Filter which ShopConnection to delete.
+     */
+    where: ShopConnectionWhereUniqueInput
+  }
+
+  /**
+   * ShopConnection deleteMany
+   */
+  export type ShopConnectionDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ShopConnections to delete
+     */
+    where?: ShopConnectionWhereInput
+    /**
+     * Limit how many ShopConnections to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * ShopConnection.toShop
+   */
+  export type ShopConnection$toShopArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Shop
+     */
+    select?: ShopSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the Shop
+     */
+    omit?: ShopOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopInclude<ExtArgs> | null
+    where?: ShopWhereInput
+  }
+
+  /**
+   * ShopConnection.toPlace
+   */
+  export type ShopConnection$toPlaceArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MapPlace
+     */
+    select?: MapPlaceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MapPlace
+     */
+    omit?: MapPlaceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MapPlaceInclude<ExtArgs> | null
+    where?: MapPlaceWhereInput
+  }
+
+  /**
+   * ShopConnection without action
+   */
+  export type ShopConnectionDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopConnection
+     */
+    select?: ShopConnectionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopConnection
+     */
+    omit?: ShopConnectionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopConnectionInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model MapPlace
+   */
+
+  export type AggregateMapPlace = {
+    _count: MapPlaceCountAggregateOutputType | null
+    _avg: MapPlaceAvgAggregateOutputType | null
+    _sum: MapPlaceSumAggregateOutputType | null
+    _min: MapPlaceMinAggregateOutputType | null
+    _max: MapPlaceMaxAggregateOutputType | null
+  }
+
+  export type MapPlaceAvgAggregateOutputType = {
+    latitude: number | null
+    longitude: number | null
+  }
+
+  export type MapPlaceSumAggregateOutputType = {
+    latitude: number | null
+    longitude: number | null
+  }
+
+  export type MapPlaceMinAggregateOutputType = {
+    id: string | null
+    name: string | null
+    description: string | null
+    website: string | null
+    street: string | null
+    city: string | null
+    state: string | null
+    zip: string | null
+    latitude: number | null
+    longitude: number | null
+    geocodePrecision: string | null
+    geocodedAt: Date | null
+    upcoming: boolean | null
+    createdById: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type MapPlaceMaxAggregateOutputType = {
+    id: string | null
+    name: string | null
+    description: string | null
+    website: string | null
+    street: string | null
+    city: string | null
+    state: string | null
+    zip: string | null
+    latitude: number | null
+    longitude: number | null
+    geocodePrecision: string | null
+    geocodedAt: Date | null
+    upcoming: boolean | null
+    createdById: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type MapPlaceCountAggregateOutputType = {
+    id: number
+    name: number
+    description: number
+    website: number
+    street: number
+    city: number
+    state: number
+    zip: number
+    latitude: number
+    longitude: number
+    geocodePrecision: number
+    geocodedAt: number
+    upcoming: number
+    createdById: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type MapPlaceAvgAggregateInputType = {
+    latitude?: true
+    longitude?: true
+  }
+
+  export type MapPlaceSumAggregateInputType = {
+    latitude?: true
+    longitude?: true
+  }
+
+  export type MapPlaceMinAggregateInputType = {
+    id?: true
+    name?: true
+    description?: true
+    website?: true
+    street?: true
+    city?: true
+    state?: true
+    zip?: true
+    latitude?: true
+    longitude?: true
+    geocodePrecision?: true
+    geocodedAt?: true
+    upcoming?: true
+    createdById?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type MapPlaceMaxAggregateInputType = {
+    id?: true
+    name?: true
+    description?: true
+    website?: true
+    street?: true
+    city?: true
+    state?: true
+    zip?: true
+    latitude?: true
+    longitude?: true
+    geocodePrecision?: true
+    geocodedAt?: true
+    upcoming?: true
+    createdById?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type MapPlaceCountAggregateInputType = {
+    id?: true
+    name?: true
+    description?: true
+    website?: true
+    street?: true
+    city?: true
+    state?: true
+    zip?: true
+    latitude?: true
+    longitude?: true
+    geocodePrecision?: true
+    geocodedAt?: true
+    upcoming?: true
+    createdById?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type MapPlaceAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which MapPlace to aggregate.
+     */
+    where?: MapPlaceWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MapPlaces to fetch.
+     */
+    orderBy?: MapPlaceOrderByWithRelationInput | MapPlaceOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: MapPlaceWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MapPlaces from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MapPlaces.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned MapPlaces
+    **/
+    _count?: true | MapPlaceCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: MapPlaceAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: MapPlaceSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: MapPlaceMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: MapPlaceMaxAggregateInputType
+  }
+
+  export type GetMapPlaceAggregateType<T extends MapPlaceAggregateArgs> = {
+        [P in keyof T & keyof AggregateMapPlace]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateMapPlace[P]>
+      : GetScalarType<T[P], AggregateMapPlace[P]>
+  }
+
+
+
+
+  export type MapPlaceGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: MapPlaceWhereInput
+    orderBy?: MapPlaceOrderByWithAggregationInput | MapPlaceOrderByWithAggregationInput[]
+    by: MapPlaceScalarFieldEnum[] | MapPlaceScalarFieldEnum
+    having?: MapPlaceScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: MapPlaceCountAggregateInputType | true
+    _avg?: MapPlaceAvgAggregateInputType
+    _sum?: MapPlaceSumAggregateInputType
+    _min?: MapPlaceMinAggregateInputType
+    _max?: MapPlaceMaxAggregateInputType
+  }
+
+  export type MapPlaceGroupByOutputType = {
+    id: string
+    name: string
+    description: string | null
+    website: string | null
+    street: string | null
+    city: string | null
+    state: string | null
+    zip: string | null
+    latitude: number | null
+    longitude: number | null
+    geocodePrecision: string | null
+    geocodedAt: Date | null
+    upcoming: boolean
+    createdById: string
+    createdAt: Date
+    updatedAt: Date
+    _count: MapPlaceCountAggregateOutputType | null
+    _avg: MapPlaceAvgAggregateOutputType | null
+    _sum: MapPlaceSumAggregateOutputType | null
+    _min: MapPlaceMinAggregateOutputType | null
+    _max: MapPlaceMaxAggregateOutputType | null
+  }
+
+  type GetMapPlaceGroupByPayload<T extends MapPlaceGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<MapPlaceGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof MapPlaceGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], MapPlaceGroupByOutputType[P]>
+            : GetScalarType<T[P], MapPlaceGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type MapPlaceSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    name?: boolean
+    description?: boolean
+    website?: boolean
+    street?: boolean
+    city?: boolean
+    state?: boolean
+    zip?: boolean
+    latitude?: boolean
+    longitude?: boolean
+    geocodePrecision?: boolean
+    geocodedAt?: boolean
+    upcoming?: boolean
+    createdById?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    connections?: boolean | MapPlace$connectionsArgs<ExtArgs>
+    _count?: boolean | MapPlaceCountOutputTypeDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["mapPlace"]>
+
+  export type MapPlaceSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    name?: boolean
+    description?: boolean
+    website?: boolean
+    street?: boolean
+    city?: boolean
+    state?: boolean
+    zip?: boolean
+    latitude?: boolean
+    longitude?: boolean
+    geocodePrecision?: boolean
+    geocodedAt?: boolean
+    upcoming?: boolean
+    createdById?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["mapPlace"]>
+
+  export type MapPlaceSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    name?: boolean
+    description?: boolean
+    website?: boolean
+    street?: boolean
+    city?: boolean
+    state?: boolean
+    zip?: boolean
+    latitude?: boolean
+    longitude?: boolean
+    geocodePrecision?: boolean
+    geocodedAt?: boolean
+    upcoming?: boolean
+    createdById?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["mapPlace"]>
+
+  export type MapPlaceSelectScalar = {
+    id?: boolean
+    name?: boolean
+    description?: boolean
+    website?: boolean
+    street?: boolean
+    city?: boolean
+    state?: boolean
+    zip?: boolean
+    latitude?: boolean
+    longitude?: boolean
+    geocodePrecision?: boolean
+    geocodedAt?: boolean
+    upcoming?: boolean
+    createdById?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type MapPlaceOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "description" | "website" | "street" | "city" | "state" | "zip" | "latitude" | "longitude" | "geocodePrecision" | "geocodedAt" | "upcoming" | "createdById" | "createdAt" | "updatedAt", ExtArgs["result"]["mapPlace"]>
+  export type MapPlaceInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    connections?: boolean | MapPlace$connectionsArgs<ExtArgs>
+    _count?: boolean | MapPlaceCountOutputTypeDefaultArgs<ExtArgs>
+  }
+  export type MapPlaceIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
+  export type MapPlaceIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
+
+  export type $MapPlacePayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "MapPlace"
+    objects: {
+      connections: Prisma.$ShopConnectionPayload<ExtArgs>[]
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      name: string
+      /**
+       * Short public description, ≤ 300 chars.
+       */
+      description: string | null
+      website: string | null
+      street: string | null
+      city: string | null
+      state: string | null
+      zip: string | null
+      latitude: number | null
+      longitude: number | null
+      /**
+       * "street" or "locality", as for ShopAddress.
+       */
+      geocodePrecision: string | null
+      geocodedAt: Date | null
+      /**
+       * Not open yet: shown as "Opening soon" with a dashed pin.
+       */
+      upcoming: boolean
+      createdById: string
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["mapPlace"]>
+    composites: {}
+  }
+
+  type MapPlaceGetPayload<S extends boolean | null | undefined | MapPlaceDefaultArgs> = $Result.GetResult<Prisma.$MapPlacePayload, S>
+
+  type MapPlaceCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<MapPlaceFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: MapPlaceCountAggregateInputType | true
+    }
+
+  export interface MapPlaceDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['MapPlace'], meta: { name: 'MapPlace' } }
+    /**
+     * Find zero or one MapPlace that matches the filter.
+     * @param {MapPlaceFindUniqueArgs} args - Arguments to find a MapPlace
+     * @example
+     * // Get one MapPlace
+     * const mapPlace = await prisma.mapPlace.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends MapPlaceFindUniqueArgs>(args: SelectSubset<T, MapPlaceFindUniqueArgs<ExtArgs>>): Prisma__MapPlaceClient<$Result.GetResult<Prisma.$MapPlacePayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one MapPlace that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {MapPlaceFindUniqueOrThrowArgs} args - Arguments to find a MapPlace
+     * @example
+     * // Get one MapPlace
+     * const mapPlace = await prisma.mapPlace.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends MapPlaceFindUniqueOrThrowArgs>(args: SelectSubset<T, MapPlaceFindUniqueOrThrowArgs<ExtArgs>>): Prisma__MapPlaceClient<$Result.GetResult<Prisma.$MapPlacePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first MapPlace that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MapPlaceFindFirstArgs} args - Arguments to find a MapPlace
+     * @example
+     * // Get one MapPlace
+     * const mapPlace = await prisma.mapPlace.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends MapPlaceFindFirstArgs>(args?: SelectSubset<T, MapPlaceFindFirstArgs<ExtArgs>>): Prisma__MapPlaceClient<$Result.GetResult<Prisma.$MapPlacePayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first MapPlace that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MapPlaceFindFirstOrThrowArgs} args - Arguments to find a MapPlace
+     * @example
+     * // Get one MapPlace
+     * const mapPlace = await prisma.mapPlace.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends MapPlaceFindFirstOrThrowArgs>(args?: SelectSubset<T, MapPlaceFindFirstOrThrowArgs<ExtArgs>>): Prisma__MapPlaceClient<$Result.GetResult<Prisma.$MapPlacePayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more MapPlaces that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MapPlaceFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all MapPlaces
+     * const mapPlaces = await prisma.mapPlace.findMany()
+     * 
+     * // Get first 10 MapPlaces
+     * const mapPlaces = await prisma.mapPlace.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const mapPlaceWithIdOnly = await prisma.mapPlace.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends MapPlaceFindManyArgs>(args?: SelectSubset<T, MapPlaceFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MapPlacePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a MapPlace.
+     * @param {MapPlaceCreateArgs} args - Arguments to create a MapPlace.
+     * @example
+     * // Create one MapPlace
+     * const MapPlace = await prisma.mapPlace.create({
+     *   data: {
+     *     // ... data to create a MapPlace
+     *   }
+     * })
+     * 
+     */
+    create<T extends MapPlaceCreateArgs>(args: SelectSubset<T, MapPlaceCreateArgs<ExtArgs>>): Prisma__MapPlaceClient<$Result.GetResult<Prisma.$MapPlacePayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many MapPlaces.
+     * @param {MapPlaceCreateManyArgs} args - Arguments to create many MapPlaces.
+     * @example
+     * // Create many MapPlaces
+     * const mapPlace = await prisma.mapPlace.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends MapPlaceCreateManyArgs>(args?: SelectSubset<T, MapPlaceCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many MapPlaces and returns the data saved in the database.
+     * @param {MapPlaceCreateManyAndReturnArgs} args - Arguments to create many MapPlaces.
+     * @example
+     * // Create many MapPlaces
+     * const mapPlace = await prisma.mapPlace.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many MapPlaces and only return the `id`
+     * const mapPlaceWithIdOnly = await prisma.mapPlace.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends MapPlaceCreateManyAndReturnArgs>(args?: SelectSubset<T, MapPlaceCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MapPlacePayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a MapPlace.
+     * @param {MapPlaceDeleteArgs} args - Arguments to delete one MapPlace.
+     * @example
+     * // Delete one MapPlace
+     * const MapPlace = await prisma.mapPlace.delete({
+     *   where: {
+     *     // ... filter to delete one MapPlace
+     *   }
+     * })
+     * 
+     */
+    delete<T extends MapPlaceDeleteArgs>(args: SelectSubset<T, MapPlaceDeleteArgs<ExtArgs>>): Prisma__MapPlaceClient<$Result.GetResult<Prisma.$MapPlacePayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one MapPlace.
+     * @param {MapPlaceUpdateArgs} args - Arguments to update one MapPlace.
+     * @example
+     * // Update one MapPlace
+     * const mapPlace = await prisma.mapPlace.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends MapPlaceUpdateArgs>(args: SelectSubset<T, MapPlaceUpdateArgs<ExtArgs>>): Prisma__MapPlaceClient<$Result.GetResult<Prisma.$MapPlacePayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more MapPlaces.
+     * @param {MapPlaceDeleteManyArgs} args - Arguments to filter MapPlaces to delete.
+     * @example
+     * // Delete a few MapPlaces
+     * const { count } = await prisma.mapPlace.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends MapPlaceDeleteManyArgs>(args?: SelectSubset<T, MapPlaceDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more MapPlaces.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MapPlaceUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many MapPlaces
+     * const mapPlace = await prisma.mapPlace.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends MapPlaceUpdateManyArgs>(args: SelectSubset<T, MapPlaceUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more MapPlaces and returns the data updated in the database.
+     * @param {MapPlaceUpdateManyAndReturnArgs} args - Arguments to update many MapPlaces.
+     * @example
+     * // Update many MapPlaces
+     * const mapPlace = await prisma.mapPlace.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more MapPlaces and only return the `id`
+     * const mapPlaceWithIdOnly = await prisma.mapPlace.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends MapPlaceUpdateManyAndReturnArgs>(args: SelectSubset<T, MapPlaceUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MapPlacePayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one MapPlace.
+     * @param {MapPlaceUpsertArgs} args - Arguments to update or create a MapPlace.
+     * @example
+     * // Update or create a MapPlace
+     * const mapPlace = await prisma.mapPlace.upsert({
+     *   create: {
+     *     // ... data to create a MapPlace
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the MapPlace we want to update
+     *   }
+     * })
+     */
+    upsert<T extends MapPlaceUpsertArgs>(args: SelectSubset<T, MapPlaceUpsertArgs<ExtArgs>>): Prisma__MapPlaceClient<$Result.GetResult<Prisma.$MapPlacePayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of MapPlaces.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MapPlaceCountArgs} args - Arguments to filter MapPlaces to count.
+     * @example
+     * // Count the number of MapPlaces
+     * const count = await prisma.mapPlace.count({
+     *   where: {
+     *     // ... the filter for the MapPlaces we want to count
+     *   }
+     * })
+    **/
+    count<T extends MapPlaceCountArgs>(
+      args?: Subset<T, MapPlaceCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], MapPlaceCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a MapPlace.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MapPlaceAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends MapPlaceAggregateArgs>(args: Subset<T, MapPlaceAggregateArgs>): Prisma.PrismaPromise<GetMapPlaceAggregateType<T>>
+
+    /**
+     * Group by MapPlace.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MapPlaceGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends MapPlaceGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: MapPlaceGroupByArgs['orderBy'] }
+        : { orderBy?: MapPlaceGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, MapPlaceGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetMapPlaceGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the MapPlace model
+   */
+  readonly fields: MapPlaceFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for MapPlace.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__MapPlaceClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    connections<T extends MapPlace$connectionsArgs<ExtArgs> = {}>(args?: Subset<T, MapPlace$connectionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ShopConnectionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the MapPlace model
+   */
+  interface MapPlaceFieldRefs {
+    readonly id: FieldRef<"MapPlace", 'String'>
+    readonly name: FieldRef<"MapPlace", 'String'>
+    readonly description: FieldRef<"MapPlace", 'String'>
+    readonly website: FieldRef<"MapPlace", 'String'>
+    readonly street: FieldRef<"MapPlace", 'String'>
+    readonly city: FieldRef<"MapPlace", 'String'>
+    readonly state: FieldRef<"MapPlace", 'String'>
+    readonly zip: FieldRef<"MapPlace", 'String'>
+    readonly latitude: FieldRef<"MapPlace", 'Float'>
+    readonly longitude: FieldRef<"MapPlace", 'Float'>
+    readonly geocodePrecision: FieldRef<"MapPlace", 'String'>
+    readonly geocodedAt: FieldRef<"MapPlace", 'DateTime'>
+    readonly upcoming: FieldRef<"MapPlace", 'Boolean'>
+    readonly createdById: FieldRef<"MapPlace", 'String'>
+    readonly createdAt: FieldRef<"MapPlace", 'DateTime'>
+    readonly updatedAt: FieldRef<"MapPlace", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * MapPlace findUnique
+   */
+  export type MapPlaceFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MapPlace
+     */
+    select?: MapPlaceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MapPlace
+     */
+    omit?: MapPlaceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MapPlaceInclude<ExtArgs> | null
+    /**
+     * Filter, which MapPlace to fetch.
+     */
+    where: MapPlaceWhereUniqueInput
+  }
+
+  /**
+   * MapPlace findUniqueOrThrow
+   */
+  export type MapPlaceFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MapPlace
+     */
+    select?: MapPlaceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MapPlace
+     */
+    omit?: MapPlaceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MapPlaceInclude<ExtArgs> | null
+    /**
+     * Filter, which MapPlace to fetch.
+     */
+    where: MapPlaceWhereUniqueInput
+  }
+
+  /**
+   * MapPlace findFirst
+   */
+  export type MapPlaceFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MapPlace
+     */
+    select?: MapPlaceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MapPlace
+     */
+    omit?: MapPlaceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MapPlaceInclude<ExtArgs> | null
+    /**
+     * Filter, which MapPlace to fetch.
+     */
+    where?: MapPlaceWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MapPlaces to fetch.
+     */
+    orderBy?: MapPlaceOrderByWithRelationInput | MapPlaceOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for MapPlaces.
+     */
+    cursor?: MapPlaceWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MapPlaces from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MapPlaces.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of MapPlaces.
+     */
+    distinct?: MapPlaceScalarFieldEnum | MapPlaceScalarFieldEnum[]
+  }
+
+  /**
+   * MapPlace findFirstOrThrow
+   */
+  export type MapPlaceFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MapPlace
+     */
+    select?: MapPlaceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MapPlace
+     */
+    omit?: MapPlaceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MapPlaceInclude<ExtArgs> | null
+    /**
+     * Filter, which MapPlace to fetch.
+     */
+    where?: MapPlaceWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MapPlaces to fetch.
+     */
+    orderBy?: MapPlaceOrderByWithRelationInput | MapPlaceOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for MapPlaces.
+     */
+    cursor?: MapPlaceWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MapPlaces from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MapPlaces.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of MapPlaces.
+     */
+    distinct?: MapPlaceScalarFieldEnum | MapPlaceScalarFieldEnum[]
+  }
+
+  /**
+   * MapPlace findMany
+   */
+  export type MapPlaceFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MapPlace
+     */
+    select?: MapPlaceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MapPlace
+     */
+    omit?: MapPlaceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MapPlaceInclude<ExtArgs> | null
+    /**
+     * Filter, which MapPlaces to fetch.
+     */
+    where?: MapPlaceWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MapPlaces to fetch.
+     */
+    orderBy?: MapPlaceOrderByWithRelationInput | MapPlaceOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing MapPlaces.
+     */
+    cursor?: MapPlaceWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MapPlaces from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MapPlaces.
+     */
+    skip?: number
+    distinct?: MapPlaceScalarFieldEnum | MapPlaceScalarFieldEnum[]
+  }
+
+  /**
+   * MapPlace create
+   */
+  export type MapPlaceCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MapPlace
+     */
+    select?: MapPlaceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MapPlace
+     */
+    omit?: MapPlaceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MapPlaceInclude<ExtArgs> | null
+    /**
+     * The data needed to create a MapPlace.
+     */
+    data: XOR<MapPlaceCreateInput, MapPlaceUncheckedCreateInput>
+  }
+
+  /**
+   * MapPlace createMany
+   */
+  export type MapPlaceCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many MapPlaces.
+     */
+    data: MapPlaceCreateManyInput | MapPlaceCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * MapPlace createManyAndReturn
+   */
+  export type MapPlaceCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MapPlace
+     */
+    select?: MapPlaceSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the MapPlace
+     */
+    omit?: MapPlaceOmit<ExtArgs> | null
+    /**
+     * The data used to create many MapPlaces.
+     */
+    data: MapPlaceCreateManyInput | MapPlaceCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * MapPlace update
+   */
+  export type MapPlaceUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MapPlace
+     */
+    select?: MapPlaceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MapPlace
+     */
+    omit?: MapPlaceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MapPlaceInclude<ExtArgs> | null
+    /**
+     * The data needed to update a MapPlace.
+     */
+    data: XOR<MapPlaceUpdateInput, MapPlaceUncheckedUpdateInput>
+    /**
+     * Choose, which MapPlace to update.
+     */
+    where: MapPlaceWhereUniqueInput
+  }
+
+  /**
+   * MapPlace updateMany
+   */
+  export type MapPlaceUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update MapPlaces.
+     */
+    data: XOR<MapPlaceUpdateManyMutationInput, MapPlaceUncheckedUpdateManyInput>
+    /**
+     * Filter which MapPlaces to update
+     */
+    where?: MapPlaceWhereInput
+    /**
+     * Limit how many MapPlaces to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * MapPlace updateManyAndReturn
+   */
+  export type MapPlaceUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MapPlace
+     */
+    select?: MapPlaceSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the MapPlace
+     */
+    omit?: MapPlaceOmit<ExtArgs> | null
+    /**
+     * The data used to update MapPlaces.
+     */
+    data: XOR<MapPlaceUpdateManyMutationInput, MapPlaceUncheckedUpdateManyInput>
+    /**
+     * Filter which MapPlaces to update
+     */
+    where?: MapPlaceWhereInput
+    /**
+     * Limit how many MapPlaces to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * MapPlace upsert
+   */
+  export type MapPlaceUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MapPlace
+     */
+    select?: MapPlaceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MapPlace
+     */
+    omit?: MapPlaceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MapPlaceInclude<ExtArgs> | null
+    /**
+     * The filter to search for the MapPlace to update in case it exists.
+     */
+    where: MapPlaceWhereUniqueInput
+    /**
+     * In case the MapPlace found by the `where` argument doesn't exist, create a new MapPlace with this data.
+     */
+    create: XOR<MapPlaceCreateInput, MapPlaceUncheckedCreateInput>
+    /**
+     * In case the MapPlace was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<MapPlaceUpdateInput, MapPlaceUncheckedUpdateInput>
+  }
+
+  /**
+   * MapPlace delete
+   */
+  export type MapPlaceDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MapPlace
+     */
+    select?: MapPlaceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MapPlace
+     */
+    omit?: MapPlaceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MapPlaceInclude<ExtArgs> | null
+    /**
+     * Filter which MapPlace to delete.
+     */
+    where: MapPlaceWhereUniqueInput
+  }
+
+  /**
+   * MapPlace deleteMany
+   */
+  export type MapPlaceDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which MapPlaces to delete
+     */
+    where?: MapPlaceWhereInput
+    /**
+     * Limit how many MapPlaces to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * MapPlace.connections
+   */
+  export type MapPlace$connectionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopConnection
+     */
+    select?: ShopConnectionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopConnection
+     */
+    omit?: ShopConnectionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopConnectionInclude<ExtArgs> | null
+    where?: ShopConnectionWhereInput
+    orderBy?: ShopConnectionOrderByWithRelationInput | ShopConnectionOrderByWithRelationInput[]
+    cursor?: ShopConnectionWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ShopConnectionScalarFieldEnum | ShopConnectionScalarFieldEnum[]
+  }
+
+  /**
+   * MapPlace without action
+   */
+  export type MapPlaceDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MapPlace
+     */
+    select?: MapPlaceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MapPlace
+     */
+    omit?: MapPlaceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MapPlaceInclude<ExtArgs> | null
+  }
+
+
+  /**
    * Model ProductSyncRun
    */
 
@@ -28026,6 +30706,8 @@ export namespace Prisma {
     privateContact?: boolean | Shop$privateContactArgs<ExtArgs>
     outboundClicks?: boolean | Shop$outboundClicksArgs<ExtArgs>
     apiTokens?: boolean | Shop$apiTokensArgs<ExtArgs>
+    connectionsFrom?: boolean | Shop$connectionsFromArgs<ExtArgs>
+    connectionsTo?: boolean | Shop$connectionsToArgs<ExtArgs>
     _count?: boolean | ShopCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["shop"]>
 
@@ -28170,6 +30852,8 @@ export namespace Prisma {
     privateContact?: boolean | Shop$privateContactArgs<ExtArgs>
     outboundClicks?: boolean | Shop$outboundClicksArgs<ExtArgs>
     apiTokens?: boolean | Shop$apiTokensArgs<ExtArgs>
+    connectionsFrom?: boolean | Shop$connectionsFromArgs<ExtArgs>
+    connectionsTo?: boolean | Shop$connectionsToArgs<ExtArgs>
     _count?: boolean | ShopCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type ShopIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -28196,6 +30880,8 @@ export namespace Prisma {
       privateContact: Prisma.$ShopPrivateContactPayload<ExtArgs> | null
       outboundClicks: Prisma.$OutboundClickPayload<ExtArgs>[]
       apiTokens: Prisma.$ShopApiTokenPayload<ExtArgs>[]
+      connectionsFrom: Prisma.$ShopConnectionPayload<ExtArgs>[]
+      connectionsTo: Prisma.$ShopConnectionPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -28694,6 +31380,8 @@ export namespace Prisma {
     privateContact<T extends Shop$privateContactArgs<ExtArgs> = {}>(args?: Subset<T, Shop$privateContactArgs<ExtArgs>>): Prisma__ShopPrivateContactClient<$Result.GetResult<Prisma.$ShopPrivateContactPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     outboundClicks<T extends Shop$outboundClicksArgs<ExtArgs> = {}>(args?: Subset<T, Shop$outboundClicksArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$OutboundClickPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     apiTokens<T extends Shop$apiTokensArgs<ExtArgs> = {}>(args?: Subset<T, Shop$apiTokensArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ShopApiTokenPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    connectionsFrom<T extends Shop$connectionsFromArgs<ExtArgs> = {}>(args?: Subset<T, Shop$connectionsFromArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ShopConnectionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    connectionsTo<T extends Shop$connectionsToArgs<ExtArgs> = {}>(args?: Subset<T, Shop$connectionsToArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ShopConnectionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -29398,6 +32086,54 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: ShopApiTokenScalarFieldEnum | ShopApiTokenScalarFieldEnum[]
+  }
+
+  /**
+   * Shop.connectionsFrom
+   */
+  export type Shop$connectionsFromArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopConnection
+     */
+    select?: ShopConnectionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopConnection
+     */
+    omit?: ShopConnectionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopConnectionInclude<ExtArgs> | null
+    where?: ShopConnectionWhereInput
+    orderBy?: ShopConnectionOrderByWithRelationInput | ShopConnectionOrderByWithRelationInput[]
+    cursor?: ShopConnectionWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ShopConnectionScalarFieldEnum | ShopConnectionScalarFieldEnum[]
+  }
+
+  /**
+   * Shop.connectionsTo
+   */
+  export type Shop$connectionsToArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ShopConnection
+     */
+    select?: ShopConnectionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ShopConnection
+     */
+    omit?: ShopConnectionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ShopConnectionInclude<ExtArgs> | null
+    where?: ShopConnectionWhereInput
+    orderBy?: ShopConnectionOrderByWithRelationInput | ShopConnectionOrderByWithRelationInput[]
+    cursor?: ShopConnectionWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ShopConnectionScalarFieldEnum | ShopConnectionScalarFieldEnum[]
   }
 
   /**
@@ -80352,6 +83088,43 @@ export namespace Prisma {
   export type PlatformInviteScalarFieldEnum = (typeof PlatformInviteScalarFieldEnum)[keyof typeof PlatformInviteScalarFieldEnum]
 
 
+  export const ShopConnectionScalarFieldEnum: {
+    id: 'id',
+    fromShopId: 'fromShopId',
+    toShopId: 'toShopId',
+    toPlaceId: 'toPlaceId',
+    kind: 'kind',
+    note: 'note',
+    createdById: 'createdById',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type ShopConnectionScalarFieldEnum = (typeof ShopConnectionScalarFieldEnum)[keyof typeof ShopConnectionScalarFieldEnum]
+
+
+  export const MapPlaceScalarFieldEnum: {
+    id: 'id',
+    name: 'name',
+    description: 'description',
+    website: 'website',
+    street: 'street',
+    city: 'city',
+    state: 'state',
+    zip: 'zip',
+    latitude: 'latitude',
+    longitude: 'longitude',
+    geocodePrecision: 'geocodePrecision',
+    geocodedAt: 'geocodedAt',
+    upcoming: 'upcoming',
+    createdById: 'createdById',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type MapPlaceScalarFieldEnum = (typeof MapPlaceScalarFieldEnum)[keyof typeof MapPlaceScalarFieldEnum]
+
+
   export const ProductSyncRunScalarFieldEnum: {
     id: 'id',
     shopId: 'shopId',
@@ -81417,6 +84190,34 @@ export namespace Prisma {
 
 
   /**
+   * Reference to a field of type 'ShopConnectionKind'
+   */
+  export type EnumShopConnectionKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ShopConnectionKind'>
+    
+
+
+  /**
+   * Reference to a field of type 'ShopConnectionKind[]'
+   */
+  export type ListEnumShopConnectionKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ShopConnectionKind[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'Float'
+   */
+  export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
+    
+
+
+  /**
+   * Reference to a field of type 'Float[]'
+   */
+  export type ListFloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float[]'>
+    
+
+
+  /**
    * Reference to a field of type 'ProductScrapeMethod'
    */
   export type EnumProductScrapeMethodFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ProductScrapeMethod'>
@@ -81511,20 +84312,6 @@ export namespace Prisma {
    * Reference to a field of type 'ShippingScope[]'
    */
   export type ListEnumShippingScopeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ShippingScope[]'>
-    
-
-
-  /**
-   * Reference to a field of type 'Float'
-   */
-  export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
-    
-
-
-  /**
-   * Reference to a field of type 'Float[]'
-   */
-  export type ListFloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float[]'>
     
 
 
@@ -82451,6 +85238,199 @@ export namespace Prisma {
     skipOnboarding?: BoolWithAggregatesFilter<"PlatformInvite"> | boolean
   }
 
+  export type ShopConnectionWhereInput = {
+    AND?: ShopConnectionWhereInput | ShopConnectionWhereInput[]
+    OR?: ShopConnectionWhereInput[]
+    NOT?: ShopConnectionWhereInput | ShopConnectionWhereInput[]
+    id?: StringFilter<"ShopConnection"> | string
+    fromShopId?: StringFilter<"ShopConnection"> | string
+    toShopId?: StringNullableFilter<"ShopConnection"> | string | null
+    toPlaceId?: StringNullableFilter<"ShopConnection"> | string | null
+    kind?: EnumShopConnectionKindFilter<"ShopConnection"> | $Enums.ShopConnectionKind
+    note?: StringNullableFilter<"ShopConnection"> | string | null
+    createdById?: StringFilter<"ShopConnection"> | string
+    createdAt?: DateTimeFilter<"ShopConnection"> | Date | string
+    updatedAt?: DateTimeFilter<"ShopConnection"> | Date | string
+    fromShop?: XOR<ShopScalarRelationFilter, ShopWhereInput>
+    toShop?: XOR<ShopNullableScalarRelationFilter, ShopWhereInput> | null
+    toPlace?: XOR<MapPlaceNullableScalarRelationFilter, MapPlaceWhereInput> | null
+  }
+
+  export type ShopConnectionOrderByWithRelationInput = {
+    id?: SortOrder
+    fromShopId?: SortOrder
+    toShopId?: SortOrderInput | SortOrder
+    toPlaceId?: SortOrderInput | SortOrder
+    kind?: SortOrder
+    note?: SortOrderInput | SortOrder
+    createdById?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    fromShop?: ShopOrderByWithRelationInput
+    toShop?: ShopOrderByWithRelationInput
+    toPlace?: MapPlaceOrderByWithRelationInput
+  }
+
+  export type ShopConnectionWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: ShopConnectionWhereInput | ShopConnectionWhereInput[]
+    OR?: ShopConnectionWhereInput[]
+    NOT?: ShopConnectionWhereInput | ShopConnectionWhereInput[]
+    fromShopId?: StringFilter<"ShopConnection"> | string
+    toShopId?: StringNullableFilter<"ShopConnection"> | string | null
+    toPlaceId?: StringNullableFilter<"ShopConnection"> | string | null
+    kind?: EnumShopConnectionKindFilter<"ShopConnection"> | $Enums.ShopConnectionKind
+    note?: StringNullableFilter<"ShopConnection"> | string | null
+    createdById?: StringFilter<"ShopConnection"> | string
+    createdAt?: DateTimeFilter<"ShopConnection"> | Date | string
+    updatedAt?: DateTimeFilter<"ShopConnection"> | Date | string
+    fromShop?: XOR<ShopScalarRelationFilter, ShopWhereInput>
+    toShop?: XOR<ShopNullableScalarRelationFilter, ShopWhereInput> | null
+    toPlace?: XOR<MapPlaceNullableScalarRelationFilter, MapPlaceWhereInput> | null
+  }, "id">
+
+  export type ShopConnectionOrderByWithAggregationInput = {
+    id?: SortOrder
+    fromShopId?: SortOrder
+    toShopId?: SortOrderInput | SortOrder
+    toPlaceId?: SortOrderInput | SortOrder
+    kind?: SortOrder
+    note?: SortOrderInput | SortOrder
+    createdById?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: ShopConnectionCountOrderByAggregateInput
+    _max?: ShopConnectionMaxOrderByAggregateInput
+    _min?: ShopConnectionMinOrderByAggregateInput
+  }
+
+  export type ShopConnectionScalarWhereWithAggregatesInput = {
+    AND?: ShopConnectionScalarWhereWithAggregatesInput | ShopConnectionScalarWhereWithAggregatesInput[]
+    OR?: ShopConnectionScalarWhereWithAggregatesInput[]
+    NOT?: ShopConnectionScalarWhereWithAggregatesInput | ShopConnectionScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"ShopConnection"> | string
+    fromShopId?: StringWithAggregatesFilter<"ShopConnection"> | string
+    toShopId?: StringNullableWithAggregatesFilter<"ShopConnection"> | string | null
+    toPlaceId?: StringNullableWithAggregatesFilter<"ShopConnection"> | string | null
+    kind?: EnumShopConnectionKindWithAggregatesFilter<"ShopConnection"> | $Enums.ShopConnectionKind
+    note?: StringNullableWithAggregatesFilter<"ShopConnection"> | string | null
+    createdById?: StringWithAggregatesFilter<"ShopConnection"> | string
+    createdAt?: DateTimeWithAggregatesFilter<"ShopConnection"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"ShopConnection"> | Date | string
+  }
+
+  export type MapPlaceWhereInput = {
+    AND?: MapPlaceWhereInput | MapPlaceWhereInput[]
+    OR?: MapPlaceWhereInput[]
+    NOT?: MapPlaceWhereInput | MapPlaceWhereInput[]
+    id?: StringFilter<"MapPlace"> | string
+    name?: StringFilter<"MapPlace"> | string
+    description?: StringNullableFilter<"MapPlace"> | string | null
+    website?: StringNullableFilter<"MapPlace"> | string | null
+    street?: StringNullableFilter<"MapPlace"> | string | null
+    city?: StringNullableFilter<"MapPlace"> | string | null
+    state?: StringNullableFilter<"MapPlace"> | string | null
+    zip?: StringNullableFilter<"MapPlace"> | string | null
+    latitude?: FloatNullableFilter<"MapPlace"> | number | null
+    longitude?: FloatNullableFilter<"MapPlace"> | number | null
+    geocodePrecision?: StringNullableFilter<"MapPlace"> | string | null
+    geocodedAt?: DateTimeNullableFilter<"MapPlace"> | Date | string | null
+    upcoming?: BoolFilter<"MapPlace"> | boolean
+    createdById?: StringFilter<"MapPlace"> | string
+    createdAt?: DateTimeFilter<"MapPlace"> | Date | string
+    updatedAt?: DateTimeFilter<"MapPlace"> | Date | string
+    connections?: ShopConnectionListRelationFilter
+  }
+
+  export type MapPlaceOrderByWithRelationInput = {
+    id?: SortOrder
+    name?: SortOrder
+    description?: SortOrderInput | SortOrder
+    website?: SortOrderInput | SortOrder
+    street?: SortOrderInput | SortOrder
+    city?: SortOrderInput | SortOrder
+    state?: SortOrderInput | SortOrder
+    zip?: SortOrderInput | SortOrder
+    latitude?: SortOrderInput | SortOrder
+    longitude?: SortOrderInput | SortOrder
+    geocodePrecision?: SortOrderInput | SortOrder
+    geocodedAt?: SortOrderInput | SortOrder
+    upcoming?: SortOrder
+    createdById?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    connections?: ShopConnectionOrderByRelationAggregateInput
+  }
+
+  export type MapPlaceWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: MapPlaceWhereInput | MapPlaceWhereInput[]
+    OR?: MapPlaceWhereInput[]
+    NOT?: MapPlaceWhereInput | MapPlaceWhereInput[]
+    name?: StringFilter<"MapPlace"> | string
+    description?: StringNullableFilter<"MapPlace"> | string | null
+    website?: StringNullableFilter<"MapPlace"> | string | null
+    street?: StringNullableFilter<"MapPlace"> | string | null
+    city?: StringNullableFilter<"MapPlace"> | string | null
+    state?: StringNullableFilter<"MapPlace"> | string | null
+    zip?: StringNullableFilter<"MapPlace"> | string | null
+    latitude?: FloatNullableFilter<"MapPlace"> | number | null
+    longitude?: FloatNullableFilter<"MapPlace"> | number | null
+    geocodePrecision?: StringNullableFilter<"MapPlace"> | string | null
+    geocodedAt?: DateTimeNullableFilter<"MapPlace"> | Date | string | null
+    upcoming?: BoolFilter<"MapPlace"> | boolean
+    createdById?: StringFilter<"MapPlace"> | string
+    createdAt?: DateTimeFilter<"MapPlace"> | Date | string
+    updatedAt?: DateTimeFilter<"MapPlace"> | Date | string
+    connections?: ShopConnectionListRelationFilter
+  }, "id">
+
+  export type MapPlaceOrderByWithAggregationInput = {
+    id?: SortOrder
+    name?: SortOrder
+    description?: SortOrderInput | SortOrder
+    website?: SortOrderInput | SortOrder
+    street?: SortOrderInput | SortOrder
+    city?: SortOrderInput | SortOrder
+    state?: SortOrderInput | SortOrder
+    zip?: SortOrderInput | SortOrder
+    latitude?: SortOrderInput | SortOrder
+    longitude?: SortOrderInput | SortOrder
+    geocodePrecision?: SortOrderInput | SortOrder
+    geocodedAt?: SortOrderInput | SortOrder
+    upcoming?: SortOrder
+    createdById?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: MapPlaceCountOrderByAggregateInput
+    _avg?: MapPlaceAvgOrderByAggregateInput
+    _max?: MapPlaceMaxOrderByAggregateInput
+    _min?: MapPlaceMinOrderByAggregateInput
+    _sum?: MapPlaceSumOrderByAggregateInput
+  }
+
+  export type MapPlaceScalarWhereWithAggregatesInput = {
+    AND?: MapPlaceScalarWhereWithAggregatesInput | MapPlaceScalarWhereWithAggregatesInput[]
+    OR?: MapPlaceScalarWhereWithAggregatesInput[]
+    NOT?: MapPlaceScalarWhereWithAggregatesInput | MapPlaceScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"MapPlace"> | string
+    name?: StringWithAggregatesFilter<"MapPlace"> | string
+    description?: StringNullableWithAggregatesFilter<"MapPlace"> | string | null
+    website?: StringNullableWithAggregatesFilter<"MapPlace"> | string | null
+    street?: StringNullableWithAggregatesFilter<"MapPlace"> | string | null
+    city?: StringNullableWithAggregatesFilter<"MapPlace"> | string | null
+    state?: StringNullableWithAggregatesFilter<"MapPlace"> | string | null
+    zip?: StringNullableWithAggregatesFilter<"MapPlace"> | string | null
+    latitude?: FloatNullableWithAggregatesFilter<"MapPlace"> | number | null
+    longitude?: FloatNullableWithAggregatesFilter<"MapPlace"> | number | null
+    geocodePrecision?: StringNullableWithAggregatesFilter<"MapPlace"> | string | null
+    geocodedAt?: DateTimeNullableWithAggregatesFilter<"MapPlace"> | Date | string | null
+    upcoming?: BoolWithAggregatesFilter<"MapPlace"> | boolean
+    createdById?: StringWithAggregatesFilter<"MapPlace"> | string
+    createdAt?: DateTimeWithAggregatesFilter<"MapPlace"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"MapPlace"> | Date | string
+  }
+
   export type ProductSyncRunWhereInput = {
     AND?: ProductSyncRunWhereInput | ProductSyncRunWhereInput[]
     OR?: ProductSyncRunWhereInput[]
@@ -83189,6 +86169,8 @@ export namespace Prisma {
     privateContact?: XOR<ShopPrivateContactNullableScalarRelationFilter, ShopPrivateContactWhereInput> | null
     outboundClicks?: OutboundClickListRelationFilter
     apiTokens?: ShopApiTokenListRelationFilter
+    connectionsFrom?: ShopConnectionListRelationFilter
+    connectionsTo?: ShopConnectionListRelationFilter
   }
 
   export type ShopOrderByWithRelationInput = {
@@ -83242,6 +86224,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactOrderByWithRelationInput
     outboundClicks?: OutboundClickOrderByRelationAggregateInput
     apiTokens?: ShopApiTokenOrderByRelationAggregateInput
+    connectionsFrom?: ShopConnectionOrderByRelationAggregateInput
+    connectionsTo?: ShopConnectionOrderByRelationAggregateInput
   }
 
   export type ShopWhereUniqueInput = Prisma.AtLeast<{
@@ -83298,6 +86282,8 @@ export namespace Prisma {
     privateContact?: XOR<ShopPrivateContactNullableScalarRelationFilter, ShopPrivateContactWhereInput> | null
     outboundClicks?: OutboundClickListRelationFilter
     apiTokens?: ShopApiTokenListRelationFilter
+    connectionsFrom?: ShopConnectionListRelationFilter
+    connectionsTo?: ShopConnectionListRelationFilter
   }, "id" | "slug">
 
   export type ShopOrderByWithAggregationInput = {
@@ -87896,6 +90882,224 @@ export namespace Prisma {
     skipOnboarding?: BoolFieldUpdateOperationsInput | boolean
   }
 
+  export type ShopConnectionCreateInput = {
+    id?: string
+    kind: $Enums.ShopConnectionKind
+    note?: string | null
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    fromShop: ShopCreateNestedOneWithoutConnectionsFromInput
+    toShop?: ShopCreateNestedOneWithoutConnectionsToInput
+    toPlace?: MapPlaceCreateNestedOneWithoutConnectionsInput
+  }
+
+  export type ShopConnectionUncheckedCreateInput = {
+    id?: string
+    fromShopId: string
+    toShopId?: string | null
+    toPlaceId?: string | null
+    kind: $Enums.ShopConnectionKind
+    note?: string | null
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ShopConnectionUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: EnumShopConnectionKindFieldUpdateOperationsInput | $Enums.ShopConnectionKind
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    fromShop?: ShopUpdateOneRequiredWithoutConnectionsFromNestedInput
+    toShop?: ShopUpdateOneWithoutConnectionsToNestedInput
+    toPlace?: MapPlaceUpdateOneWithoutConnectionsNestedInput
+  }
+
+  export type ShopConnectionUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    fromShopId?: StringFieldUpdateOperationsInput | string
+    toShopId?: NullableStringFieldUpdateOperationsInput | string | null
+    toPlaceId?: NullableStringFieldUpdateOperationsInput | string | null
+    kind?: EnumShopConnectionKindFieldUpdateOperationsInput | $Enums.ShopConnectionKind
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ShopConnectionCreateManyInput = {
+    id?: string
+    fromShopId: string
+    toShopId?: string | null
+    toPlaceId?: string | null
+    kind: $Enums.ShopConnectionKind
+    note?: string | null
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ShopConnectionUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: EnumShopConnectionKindFieldUpdateOperationsInput | $Enums.ShopConnectionKind
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ShopConnectionUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    fromShopId?: StringFieldUpdateOperationsInput | string
+    toShopId?: NullableStringFieldUpdateOperationsInput | string | null
+    toPlaceId?: NullableStringFieldUpdateOperationsInput | string | null
+    kind?: EnumShopConnectionKindFieldUpdateOperationsInput | $Enums.ShopConnectionKind
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type MapPlaceCreateInput = {
+    id?: string
+    name: string
+    description?: string | null
+    website?: string | null
+    street?: string | null
+    city?: string | null
+    state?: string | null
+    zip?: string | null
+    latitude?: number | null
+    longitude?: number | null
+    geocodePrecision?: string | null
+    geocodedAt?: Date | string | null
+    upcoming?: boolean
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    connections?: ShopConnectionCreateNestedManyWithoutToPlaceInput
+  }
+
+  export type MapPlaceUncheckedCreateInput = {
+    id?: string
+    name: string
+    description?: string | null
+    website?: string | null
+    street?: string | null
+    city?: string | null
+    state?: string | null
+    zip?: string | null
+    latitude?: number | null
+    longitude?: number | null
+    geocodePrecision?: string | null
+    geocodedAt?: Date | string | null
+    upcoming?: boolean
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    connections?: ShopConnectionUncheckedCreateNestedManyWithoutToPlaceInput
+  }
+
+  export type MapPlaceUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    street?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    zip?: NullableStringFieldUpdateOperationsInput | string | null
+    latitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    longitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    geocodePrecision?: NullableStringFieldUpdateOperationsInput | string | null
+    geocodedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    upcoming?: BoolFieldUpdateOperationsInput | boolean
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    connections?: ShopConnectionUpdateManyWithoutToPlaceNestedInput
+  }
+
+  export type MapPlaceUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    street?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    zip?: NullableStringFieldUpdateOperationsInput | string | null
+    latitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    longitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    geocodePrecision?: NullableStringFieldUpdateOperationsInput | string | null
+    geocodedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    upcoming?: BoolFieldUpdateOperationsInput | boolean
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    connections?: ShopConnectionUncheckedUpdateManyWithoutToPlaceNestedInput
+  }
+
+  export type MapPlaceCreateManyInput = {
+    id?: string
+    name: string
+    description?: string | null
+    website?: string | null
+    street?: string | null
+    city?: string | null
+    state?: string | null
+    zip?: string | null
+    latitude?: number | null
+    longitude?: number | null
+    geocodePrecision?: string | null
+    geocodedAt?: Date | string | null
+    upcoming?: boolean
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type MapPlaceUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    street?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    zip?: NullableStringFieldUpdateOperationsInput | string | null
+    latitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    longitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    geocodePrecision?: NullableStringFieldUpdateOperationsInput | string | null
+    geocodedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    upcoming?: BoolFieldUpdateOperationsInput | boolean
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type MapPlaceUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    street?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    zip?: NullableStringFieldUpdateOperationsInput | string | null
+    latitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    longitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    geocodePrecision?: NullableStringFieldUpdateOperationsInput | string | null
+    geocodedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    upcoming?: BoolFieldUpdateOperationsInput | boolean
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type ProductSyncRunCreateInput = {
     id?: string
     platform: $Enums.ProductScrapeMethod
@@ -88745,6 +91949,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionCreateNestedManyWithoutToShopInput
   }
 
   export type ShopUncheckedCreateInput = {
@@ -88796,6 +92002,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickUncheckedCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenUncheckedCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionUncheckedCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionUncheckedCreateNestedManyWithoutToShopInput
   }
 
   export type ShopUpdateInput = {
@@ -88847,6 +92055,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopUncheckedUpdateInput = {
@@ -88898,6 +92108,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUncheckedUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUncheckedUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUncheckedUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUncheckedUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopCreateManyInput = {
@@ -94022,6 +97234,168 @@ export namespace Prisma {
     _max?: NestedEnumRoleFilter<$PrismaModel>
   }
 
+  export type EnumShopConnectionKindFilter<$PrismaModel = never> = {
+    equals?: $Enums.ShopConnectionKind | EnumShopConnectionKindFieldRefInput<$PrismaModel>
+    in?: $Enums.ShopConnectionKind[] | ListEnumShopConnectionKindFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ShopConnectionKind[] | ListEnumShopConnectionKindFieldRefInput<$PrismaModel>
+    not?: NestedEnumShopConnectionKindFilter<$PrismaModel> | $Enums.ShopConnectionKind
+  }
+
+  export type MapPlaceNullableScalarRelationFilter = {
+    is?: MapPlaceWhereInput | null
+    isNot?: MapPlaceWhereInput | null
+  }
+
+  export type ShopConnectionCountOrderByAggregateInput = {
+    id?: SortOrder
+    fromShopId?: SortOrder
+    toShopId?: SortOrder
+    toPlaceId?: SortOrder
+    kind?: SortOrder
+    note?: SortOrder
+    createdById?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ShopConnectionMaxOrderByAggregateInput = {
+    id?: SortOrder
+    fromShopId?: SortOrder
+    toShopId?: SortOrder
+    toPlaceId?: SortOrder
+    kind?: SortOrder
+    note?: SortOrder
+    createdById?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ShopConnectionMinOrderByAggregateInput = {
+    id?: SortOrder
+    fromShopId?: SortOrder
+    toShopId?: SortOrder
+    toPlaceId?: SortOrder
+    kind?: SortOrder
+    note?: SortOrder
+    createdById?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type EnumShopConnectionKindWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ShopConnectionKind | EnumShopConnectionKindFieldRefInput<$PrismaModel>
+    in?: $Enums.ShopConnectionKind[] | ListEnumShopConnectionKindFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ShopConnectionKind[] | ListEnumShopConnectionKindFieldRefInput<$PrismaModel>
+    not?: NestedEnumShopConnectionKindWithAggregatesFilter<$PrismaModel> | $Enums.ShopConnectionKind
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumShopConnectionKindFilter<$PrismaModel>
+    _max?: NestedEnumShopConnectionKindFilter<$PrismaModel>
+  }
+
+  export type FloatNullableFilter<$PrismaModel = never> = {
+    equals?: number | FloatFieldRefInput<$PrismaModel> | null
+    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    lt?: number | FloatFieldRefInput<$PrismaModel>
+    lte?: number | FloatFieldRefInput<$PrismaModel>
+    gt?: number | FloatFieldRefInput<$PrismaModel>
+    gte?: number | FloatFieldRefInput<$PrismaModel>
+    not?: NestedFloatNullableFilter<$PrismaModel> | number | null
+  }
+
+  export type ShopConnectionListRelationFilter = {
+    every?: ShopConnectionWhereInput
+    some?: ShopConnectionWhereInput
+    none?: ShopConnectionWhereInput
+  }
+
+  export type ShopConnectionOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type MapPlaceCountOrderByAggregateInput = {
+    id?: SortOrder
+    name?: SortOrder
+    description?: SortOrder
+    website?: SortOrder
+    street?: SortOrder
+    city?: SortOrder
+    state?: SortOrder
+    zip?: SortOrder
+    latitude?: SortOrder
+    longitude?: SortOrder
+    geocodePrecision?: SortOrder
+    geocodedAt?: SortOrder
+    upcoming?: SortOrder
+    createdById?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type MapPlaceAvgOrderByAggregateInput = {
+    latitude?: SortOrder
+    longitude?: SortOrder
+  }
+
+  export type MapPlaceMaxOrderByAggregateInput = {
+    id?: SortOrder
+    name?: SortOrder
+    description?: SortOrder
+    website?: SortOrder
+    street?: SortOrder
+    city?: SortOrder
+    state?: SortOrder
+    zip?: SortOrder
+    latitude?: SortOrder
+    longitude?: SortOrder
+    geocodePrecision?: SortOrder
+    geocodedAt?: SortOrder
+    upcoming?: SortOrder
+    createdById?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type MapPlaceMinOrderByAggregateInput = {
+    id?: SortOrder
+    name?: SortOrder
+    description?: SortOrder
+    website?: SortOrder
+    street?: SortOrder
+    city?: SortOrder
+    state?: SortOrder
+    zip?: SortOrder
+    latitude?: SortOrder
+    longitude?: SortOrder
+    geocodePrecision?: SortOrder
+    geocodedAt?: SortOrder
+    upcoming?: SortOrder
+    createdById?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type MapPlaceSumOrderByAggregateInput = {
+    latitude?: SortOrder
+    longitude?: SortOrder
+  }
+
+  export type FloatNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: number | FloatFieldRefInput<$PrismaModel> | null
+    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    lt?: number | FloatFieldRefInput<$PrismaModel>
+    lte?: number | FloatFieldRefInput<$PrismaModel>
+    gt?: number | FloatFieldRefInput<$PrismaModel>
+    gte?: number | FloatFieldRefInput<$PrismaModel>
+    not?: NestedFloatNullableWithAggregatesFilter<$PrismaModel> | number | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _avg?: NestedFloatNullableFilter<$PrismaModel>
+    _sum?: NestedFloatNullableFilter<$PrismaModel>
+    _min?: NestedFloatNullableFilter<$PrismaModel>
+    _max?: NestedFloatNullableFilter<$PrismaModel>
+  }
+
   export type EnumProductScrapeMethodFilter<$PrismaModel = never> = {
     equals?: $Enums.ProductScrapeMethod | EnumProductScrapeMethodFieldRefInput<$PrismaModel>
     in?: $Enums.ProductScrapeMethod[] | ListEnumProductScrapeMethodFieldRefInput<$PrismaModel>
@@ -94814,17 +98188,6 @@ export namespace Prisma {
     _max?: NestedEnumProductScrapeMethodNullableFilter<$PrismaModel>
   }
 
-  export type FloatNullableFilter<$PrismaModel = never> = {
-    equals?: number | FloatFieldRefInput<$PrismaModel> | null
-    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    lt?: number | FloatFieldRefInput<$PrismaModel>
-    lte?: number | FloatFieldRefInput<$PrismaModel>
-    gt?: number | FloatFieldRefInput<$PrismaModel>
-    gte?: number | FloatFieldRefInput<$PrismaModel>
-    not?: NestedFloatNullableFilter<$PrismaModel> | number | null
-  }
-
   export type ShopAddressCountOrderByAggregateInput = {
     id?: SortOrder
     address?: SortOrder
@@ -94884,22 +98247,6 @@ export namespace Prisma {
   export type ShopAddressSumOrderByAggregateInput = {
     latitude?: SortOrder
     longitude?: SortOrder
-  }
-
-  export type FloatNullableWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: number | FloatFieldRefInput<$PrismaModel> | null
-    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    lt?: number | FloatFieldRefInput<$PrismaModel>
-    lte?: number | FloatFieldRefInput<$PrismaModel>
-    gt?: number | FloatFieldRefInput<$PrismaModel>
-    gte?: number | FloatFieldRefInput<$PrismaModel>
-    not?: NestedFloatNullableWithAggregatesFilter<$PrismaModel> | number | null
-    _count?: NestedIntNullableFilter<$PrismaModel>
-    _avg?: NestedFloatNullableFilter<$PrismaModel>
-    _sum?: NestedFloatNullableFilter<$PrismaModel>
-    _min?: NestedFloatNullableFilter<$PrismaModel>
-    _max?: NestedFloatNullableFilter<$PrismaModel>
   }
 
   export type ShopPrivateContactCountOrderByAggregateInput = {
@@ -98144,6 +101491,106 @@ export namespace Prisma {
     update?: XOR<XOR<ShopUpdateToOneWithWhereWithoutInvitesInput, ShopUpdateWithoutInvitesInput>, ShopUncheckedUpdateWithoutInvitesInput>
   }
 
+  export type ShopCreateNestedOneWithoutConnectionsFromInput = {
+    create?: XOR<ShopCreateWithoutConnectionsFromInput, ShopUncheckedCreateWithoutConnectionsFromInput>
+    connectOrCreate?: ShopCreateOrConnectWithoutConnectionsFromInput
+    connect?: ShopWhereUniqueInput
+  }
+
+  export type ShopCreateNestedOneWithoutConnectionsToInput = {
+    create?: XOR<ShopCreateWithoutConnectionsToInput, ShopUncheckedCreateWithoutConnectionsToInput>
+    connectOrCreate?: ShopCreateOrConnectWithoutConnectionsToInput
+    connect?: ShopWhereUniqueInput
+  }
+
+  export type MapPlaceCreateNestedOneWithoutConnectionsInput = {
+    create?: XOR<MapPlaceCreateWithoutConnectionsInput, MapPlaceUncheckedCreateWithoutConnectionsInput>
+    connectOrCreate?: MapPlaceCreateOrConnectWithoutConnectionsInput
+    connect?: MapPlaceWhereUniqueInput
+  }
+
+  export type EnumShopConnectionKindFieldUpdateOperationsInput = {
+    set?: $Enums.ShopConnectionKind
+  }
+
+  export type ShopUpdateOneRequiredWithoutConnectionsFromNestedInput = {
+    create?: XOR<ShopCreateWithoutConnectionsFromInput, ShopUncheckedCreateWithoutConnectionsFromInput>
+    connectOrCreate?: ShopCreateOrConnectWithoutConnectionsFromInput
+    upsert?: ShopUpsertWithoutConnectionsFromInput
+    connect?: ShopWhereUniqueInput
+    update?: XOR<XOR<ShopUpdateToOneWithWhereWithoutConnectionsFromInput, ShopUpdateWithoutConnectionsFromInput>, ShopUncheckedUpdateWithoutConnectionsFromInput>
+  }
+
+  export type ShopUpdateOneWithoutConnectionsToNestedInput = {
+    create?: XOR<ShopCreateWithoutConnectionsToInput, ShopUncheckedCreateWithoutConnectionsToInput>
+    connectOrCreate?: ShopCreateOrConnectWithoutConnectionsToInput
+    upsert?: ShopUpsertWithoutConnectionsToInput
+    disconnect?: ShopWhereInput | boolean
+    delete?: ShopWhereInput | boolean
+    connect?: ShopWhereUniqueInput
+    update?: XOR<XOR<ShopUpdateToOneWithWhereWithoutConnectionsToInput, ShopUpdateWithoutConnectionsToInput>, ShopUncheckedUpdateWithoutConnectionsToInput>
+  }
+
+  export type MapPlaceUpdateOneWithoutConnectionsNestedInput = {
+    create?: XOR<MapPlaceCreateWithoutConnectionsInput, MapPlaceUncheckedCreateWithoutConnectionsInput>
+    connectOrCreate?: MapPlaceCreateOrConnectWithoutConnectionsInput
+    upsert?: MapPlaceUpsertWithoutConnectionsInput
+    disconnect?: MapPlaceWhereInput | boolean
+    delete?: MapPlaceWhereInput | boolean
+    connect?: MapPlaceWhereUniqueInput
+    update?: XOR<XOR<MapPlaceUpdateToOneWithWhereWithoutConnectionsInput, MapPlaceUpdateWithoutConnectionsInput>, MapPlaceUncheckedUpdateWithoutConnectionsInput>
+  }
+
+  export type ShopConnectionCreateNestedManyWithoutToPlaceInput = {
+    create?: XOR<ShopConnectionCreateWithoutToPlaceInput, ShopConnectionUncheckedCreateWithoutToPlaceInput> | ShopConnectionCreateWithoutToPlaceInput[] | ShopConnectionUncheckedCreateWithoutToPlaceInput[]
+    connectOrCreate?: ShopConnectionCreateOrConnectWithoutToPlaceInput | ShopConnectionCreateOrConnectWithoutToPlaceInput[]
+    createMany?: ShopConnectionCreateManyToPlaceInputEnvelope
+    connect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+  }
+
+  export type ShopConnectionUncheckedCreateNestedManyWithoutToPlaceInput = {
+    create?: XOR<ShopConnectionCreateWithoutToPlaceInput, ShopConnectionUncheckedCreateWithoutToPlaceInput> | ShopConnectionCreateWithoutToPlaceInput[] | ShopConnectionUncheckedCreateWithoutToPlaceInput[]
+    connectOrCreate?: ShopConnectionCreateOrConnectWithoutToPlaceInput | ShopConnectionCreateOrConnectWithoutToPlaceInput[]
+    createMany?: ShopConnectionCreateManyToPlaceInputEnvelope
+    connect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+  }
+
+  export type NullableFloatFieldUpdateOperationsInput = {
+    set?: number | null
+    increment?: number
+    decrement?: number
+    multiply?: number
+    divide?: number
+  }
+
+  export type ShopConnectionUpdateManyWithoutToPlaceNestedInput = {
+    create?: XOR<ShopConnectionCreateWithoutToPlaceInput, ShopConnectionUncheckedCreateWithoutToPlaceInput> | ShopConnectionCreateWithoutToPlaceInput[] | ShopConnectionUncheckedCreateWithoutToPlaceInput[]
+    connectOrCreate?: ShopConnectionCreateOrConnectWithoutToPlaceInput | ShopConnectionCreateOrConnectWithoutToPlaceInput[]
+    upsert?: ShopConnectionUpsertWithWhereUniqueWithoutToPlaceInput | ShopConnectionUpsertWithWhereUniqueWithoutToPlaceInput[]
+    createMany?: ShopConnectionCreateManyToPlaceInputEnvelope
+    set?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    disconnect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    delete?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    connect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    update?: ShopConnectionUpdateWithWhereUniqueWithoutToPlaceInput | ShopConnectionUpdateWithWhereUniqueWithoutToPlaceInput[]
+    updateMany?: ShopConnectionUpdateManyWithWhereWithoutToPlaceInput | ShopConnectionUpdateManyWithWhereWithoutToPlaceInput[]
+    deleteMany?: ShopConnectionScalarWhereInput | ShopConnectionScalarWhereInput[]
+  }
+
+  export type ShopConnectionUncheckedUpdateManyWithoutToPlaceNestedInput = {
+    create?: XOR<ShopConnectionCreateWithoutToPlaceInput, ShopConnectionUncheckedCreateWithoutToPlaceInput> | ShopConnectionCreateWithoutToPlaceInput[] | ShopConnectionUncheckedCreateWithoutToPlaceInput[]
+    connectOrCreate?: ShopConnectionCreateOrConnectWithoutToPlaceInput | ShopConnectionCreateOrConnectWithoutToPlaceInput[]
+    upsert?: ShopConnectionUpsertWithWhereUniqueWithoutToPlaceInput | ShopConnectionUpsertWithWhereUniqueWithoutToPlaceInput[]
+    createMany?: ShopConnectionCreateManyToPlaceInputEnvelope
+    set?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    disconnect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    delete?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    connect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    update?: ShopConnectionUpdateWithWhereUniqueWithoutToPlaceInput | ShopConnectionUpdateWithWhereUniqueWithoutToPlaceInput[]
+    updateMany?: ShopConnectionUpdateManyWithWhereWithoutToPlaceInput | ShopConnectionUpdateManyWithWhereWithoutToPlaceInput[]
+    deleteMany?: ShopConnectionScalarWhereInput | ShopConnectionScalarWhereInput[]
+  }
+
   export type ShopCreateNestedOneWithoutSyncRunsInput = {
     create?: XOR<ShopCreateWithoutSyncRunsInput, ShopUncheckedCreateWithoutSyncRunsInput>
     connectOrCreate?: ShopCreateOrConnectWithoutSyncRunsInput
@@ -98736,6 +102183,20 @@ export namespace Prisma {
     connect?: ShopApiTokenWhereUniqueInput | ShopApiTokenWhereUniqueInput[]
   }
 
+  export type ShopConnectionCreateNestedManyWithoutFromShopInput = {
+    create?: XOR<ShopConnectionCreateWithoutFromShopInput, ShopConnectionUncheckedCreateWithoutFromShopInput> | ShopConnectionCreateWithoutFromShopInput[] | ShopConnectionUncheckedCreateWithoutFromShopInput[]
+    connectOrCreate?: ShopConnectionCreateOrConnectWithoutFromShopInput | ShopConnectionCreateOrConnectWithoutFromShopInput[]
+    createMany?: ShopConnectionCreateManyFromShopInputEnvelope
+    connect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+  }
+
+  export type ShopConnectionCreateNestedManyWithoutToShopInput = {
+    create?: XOR<ShopConnectionCreateWithoutToShopInput, ShopConnectionUncheckedCreateWithoutToShopInput> | ShopConnectionCreateWithoutToShopInput[] | ShopConnectionUncheckedCreateWithoutToShopInput[]
+    connectOrCreate?: ShopConnectionCreateOrConnectWithoutToShopInput | ShopConnectionCreateOrConnectWithoutToShopInput[]
+    createMany?: ShopConnectionCreateManyToShopInputEnvelope
+    connect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+  }
+
   export type EventUncheckedCreateNestedManyWithoutShopInput = {
     create?: XOR<EventCreateWithoutShopInput, EventUncheckedCreateWithoutShopInput> | EventCreateWithoutShopInput[] | EventUncheckedCreateWithoutShopInput[]
     connectOrCreate?: EventCreateOrConnectWithoutShopInput | EventCreateOrConnectWithoutShopInput[]
@@ -98801,6 +102262,20 @@ export namespace Prisma {
     connectOrCreate?: ShopApiTokenCreateOrConnectWithoutShopInput | ShopApiTokenCreateOrConnectWithoutShopInput[]
     createMany?: ShopApiTokenCreateManyShopInputEnvelope
     connect?: ShopApiTokenWhereUniqueInput | ShopApiTokenWhereUniqueInput[]
+  }
+
+  export type ShopConnectionUncheckedCreateNestedManyWithoutFromShopInput = {
+    create?: XOR<ShopConnectionCreateWithoutFromShopInput, ShopConnectionUncheckedCreateWithoutFromShopInput> | ShopConnectionCreateWithoutFromShopInput[] | ShopConnectionUncheckedCreateWithoutFromShopInput[]
+    connectOrCreate?: ShopConnectionCreateOrConnectWithoutFromShopInput | ShopConnectionCreateOrConnectWithoutFromShopInput[]
+    createMany?: ShopConnectionCreateManyFromShopInputEnvelope
+    connect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+  }
+
+  export type ShopConnectionUncheckedCreateNestedManyWithoutToShopInput = {
+    create?: XOR<ShopConnectionCreateWithoutToShopInput, ShopConnectionUncheckedCreateWithoutToShopInput> | ShopConnectionCreateWithoutToShopInput[] | ShopConnectionUncheckedCreateWithoutToShopInput[]
+    connectOrCreate?: ShopConnectionCreateOrConnectWithoutToShopInput | ShopConnectionCreateOrConnectWithoutToShopInput[]
+    createMany?: ShopConnectionCreateManyToShopInputEnvelope
+    connect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
   }
 
   export type ShopUpdateattributeTagsInput = {
@@ -98986,6 +102461,34 @@ export namespace Prisma {
     deleteMany?: ShopApiTokenScalarWhereInput | ShopApiTokenScalarWhereInput[]
   }
 
+  export type ShopConnectionUpdateManyWithoutFromShopNestedInput = {
+    create?: XOR<ShopConnectionCreateWithoutFromShopInput, ShopConnectionUncheckedCreateWithoutFromShopInput> | ShopConnectionCreateWithoutFromShopInput[] | ShopConnectionUncheckedCreateWithoutFromShopInput[]
+    connectOrCreate?: ShopConnectionCreateOrConnectWithoutFromShopInput | ShopConnectionCreateOrConnectWithoutFromShopInput[]
+    upsert?: ShopConnectionUpsertWithWhereUniqueWithoutFromShopInput | ShopConnectionUpsertWithWhereUniqueWithoutFromShopInput[]
+    createMany?: ShopConnectionCreateManyFromShopInputEnvelope
+    set?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    disconnect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    delete?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    connect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    update?: ShopConnectionUpdateWithWhereUniqueWithoutFromShopInput | ShopConnectionUpdateWithWhereUniqueWithoutFromShopInput[]
+    updateMany?: ShopConnectionUpdateManyWithWhereWithoutFromShopInput | ShopConnectionUpdateManyWithWhereWithoutFromShopInput[]
+    deleteMany?: ShopConnectionScalarWhereInput | ShopConnectionScalarWhereInput[]
+  }
+
+  export type ShopConnectionUpdateManyWithoutToShopNestedInput = {
+    create?: XOR<ShopConnectionCreateWithoutToShopInput, ShopConnectionUncheckedCreateWithoutToShopInput> | ShopConnectionCreateWithoutToShopInput[] | ShopConnectionUncheckedCreateWithoutToShopInput[]
+    connectOrCreate?: ShopConnectionCreateOrConnectWithoutToShopInput | ShopConnectionCreateOrConnectWithoutToShopInput[]
+    upsert?: ShopConnectionUpsertWithWhereUniqueWithoutToShopInput | ShopConnectionUpsertWithWhereUniqueWithoutToShopInput[]
+    createMany?: ShopConnectionCreateManyToShopInputEnvelope
+    set?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    disconnect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    delete?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    connect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    update?: ShopConnectionUpdateWithWhereUniqueWithoutToShopInput | ShopConnectionUpdateWithWhereUniqueWithoutToShopInput[]
+    updateMany?: ShopConnectionUpdateManyWithWhereWithoutToShopInput | ShopConnectionUpdateManyWithWhereWithoutToShopInput[]
+    deleteMany?: ShopConnectionScalarWhereInput | ShopConnectionScalarWhereInput[]
+  }
+
   export type EventUncheckedUpdateManyWithoutShopNestedInput = {
     create?: XOR<EventCreateWithoutShopInput, EventUncheckedCreateWithoutShopInput> | EventCreateWithoutShopInput[] | EventUncheckedCreateWithoutShopInput[]
     connectOrCreate?: EventCreateOrConnectWithoutShopInput | EventCreateOrConnectWithoutShopInput[]
@@ -99114,18 +102617,38 @@ export namespace Prisma {
     deleteMany?: ShopApiTokenScalarWhereInput | ShopApiTokenScalarWhereInput[]
   }
 
+  export type ShopConnectionUncheckedUpdateManyWithoutFromShopNestedInput = {
+    create?: XOR<ShopConnectionCreateWithoutFromShopInput, ShopConnectionUncheckedCreateWithoutFromShopInput> | ShopConnectionCreateWithoutFromShopInput[] | ShopConnectionUncheckedCreateWithoutFromShopInput[]
+    connectOrCreate?: ShopConnectionCreateOrConnectWithoutFromShopInput | ShopConnectionCreateOrConnectWithoutFromShopInput[]
+    upsert?: ShopConnectionUpsertWithWhereUniqueWithoutFromShopInput | ShopConnectionUpsertWithWhereUniqueWithoutFromShopInput[]
+    createMany?: ShopConnectionCreateManyFromShopInputEnvelope
+    set?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    disconnect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    delete?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    connect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    update?: ShopConnectionUpdateWithWhereUniqueWithoutFromShopInput | ShopConnectionUpdateWithWhereUniqueWithoutFromShopInput[]
+    updateMany?: ShopConnectionUpdateManyWithWhereWithoutFromShopInput | ShopConnectionUpdateManyWithWhereWithoutFromShopInput[]
+    deleteMany?: ShopConnectionScalarWhereInput | ShopConnectionScalarWhereInput[]
+  }
+
+  export type ShopConnectionUncheckedUpdateManyWithoutToShopNestedInput = {
+    create?: XOR<ShopConnectionCreateWithoutToShopInput, ShopConnectionUncheckedCreateWithoutToShopInput> | ShopConnectionCreateWithoutToShopInput[] | ShopConnectionUncheckedCreateWithoutToShopInput[]
+    connectOrCreate?: ShopConnectionCreateOrConnectWithoutToShopInput | ShopConnectionCreateOrConnectWithoutToShopInput[]
+    upsert?: ShopConnectionUpsertWithWhereUniqueWithoutToShopInput | ShopConnectionUpsertWithWhereUniqueWithoutToShopInput[]
+    createMany?: ShopConnectionCreateManyToShopInputEnvelope
+    set?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    disconnect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    delete?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    connect?: ShopConnectionWhereUniqueInput | ShopConnectionWhereUniqueInput[]
+    update?: ShopConnectionUpdateWithWhereUniqueWithoutToShopInput | ShopConnectionUpdateWithWhereUniqueWithoutToShopInput[]
+    updateMany?: ShopConnectionUpdateManyWithWhereWithoutToShopInput | ShopConnectionUpdateManyWithWhereWithoutToShopInput[]
+    deleteMany?: ShopConnectionScalarWhereInput | ShopConnectionScalarWhereInput[]
+  }
+
   export type ShopCreateNestedOneWithoutAddressInput = {
     create?: XOR<ShopCreateWithoutAddressInput, ShopUncheckedCreateWithoutAddressInput>
     connectOrCreate?: ShopCreateOrConnectWithoutAddressInput
     connect?: ShopWhereUniqueInput
-  }
-
-  export type NullableFloatFieldUpdateOperationsInput = {
-    set?: number | null
-    increment?: number
-    decrement?: number
-    multiply?: number
-    divide?: number
   }
 
   export type ShopUpdateOneWithoutAddressNestedInput = {
@@ -102855,6 +106378,50 @@ export namespace Prisma {
     _max?: NestedEnumRoleFilter<$PrismaModel>
   }
 
+  export type NestedEnumShopConnectionKindFilter<$PrismaModel = never> = {
+    equals?: $Enums.ShopConnectionKind | EnumShopConnectionKindFieldRefInput<$PrismaModel>
+    in?: $Enums.ShopConnectionKind[] | ListEnumShopConnectionKindFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ShopConnectionKind[] | ListEnumShopConnectionKindFieldRefInput<$PrismaModel>
+    not?: NestedEnumShopConnectionKindFilter<$PrismaModel> | $Enums.ShopConnectionKind
+  }
+
+  export type NestedEnumShopConnectionKindWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.ShopConnectionKind | EnumShopConnectionKindFieldRefInput<$PrismaModel>
+    in?: $Enums.ShopConnectionKind[] | ListEnumShopConnectionKindFieldRefInput<$PrismaModel>
+    notIn?: $Enums.ShopConnectionKind[] | ListEnumShopConnectionKindFieldRefInput<$PrismaModel>
+    not?: NestedEnumShopConnectionKindWithAggregatesFilter<$PrismaModel> | $Enums.ShopConnectionKind
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumShopConnectionKindFilter<$PrismaModel>
+    _max?: NestedEnumShopConnectionKindFilter<$PrismaModel>
+  }
+
+  export type NestedFloatNullableFilter<$PrismaModel = never> = {
+    equals?: number | FloatFieldRefInput<$PrismaModel> | null
+    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    lt?: number | FloatFieldRefInput<$PrismaModel>
+    lte?: number | FloatFieldRefInput<$PrismaModel>
+    gt?: number | FloatFieldRefInput<$PrismaModel>
+    gte?: number | FloatFieldRefInput<$PrismaModel>
+    not?: NestedFloatNullableFilter<$PrismaModel> | number | null
+  }
+
+  export type NestedFloatNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: number | FloatFieldRefInput<$PrismaModel> | null
+    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    lt?: number | FloatFieldRefInput<$PrismaModel>
+    lte?: number | FloatFieldRefInput<$PrismaModel>
+    gt?: number | FloatFieldRefInput<$PrismaModel>
+    gte?: number | FloatFieldRefInput<$PrismaModel>
+    not?: NestedFloatNullableWithAggregatesFilter<$PrismaModel> | number | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _avg?: NestedFloatNullableFilter<$PrismaModel>
+    _sum?: NestedFloatNullableFilter<$PrismaModel>
+    _min?: NestedFloatNullableFilter<$PrismaModel>
+    _max?: NestedFloatNullableFilter<$PrismaModel>
+  }
+
   export type NestedEnumProductScrapeMethodFilter<$PrismaModel = never> = {
     equals?: $Enums.ProductScrapeMethod | EnumProductScrapeMethodFieldRefInput<$PrismaModel>
     in?: $Enums.ProductScrapeMethod[] | ListEnumProductScrapeMethodFieldRefInput<$PrismaModel>
@@ -102989,17 +106556,6 @@ export namespace Prisma {
     _max?: NestedIntNullableFilter<$PrismaModel>
   }
 
-  export type NestedFloatNullableFilter<$PrismaModel = never> = {
-    equals?: number | FloatFieldRefInput<$PrismaModel> | null
-    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    lt?: number | FloatFieldRefInput<$PrismaModel>
-    lte?: number | FloatFieldRefInput<$PrismaModel>
-    gt?: number | FloatFieldRefInput<$PrismaModel>
-    gte?: number | FloatFieldRefInput<$PrismaModel>
-    not?: NestedFloatNullableFilter<$PrismaModel> | number | null
-  }
-
   export type NestedEnumShopLocationTypeFilter<$PrismaModel = never> = {
     equals?: $Enums.ShopLocationType | EnumShopLocationTypeFieldRefInput<$PrismaModel>
     in?: $Enums.ShopLocationType[] | ListEnumShopLocationTypeFieldRefInput<$PrismaModel>
@@ -103049,22 +106605,6 @@ export namespace Prisma {
     _count?: NestedIntNullableFilter<$PrismaModel>
     _min?: NestedEnumProductScrapeMethodNullableFilter<$PrismaModel>
     _max?: NestedEnumProductScrapeMethodNullableFilter<$PrismaModel>
-  }
-
-  export type NestedFloatNullableWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: number | FloatFieldRefInput<$PrismaModel> | null
-    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    lt?: number | FloatFieldRefInput<$PrismaModel>
-    lte?: number | FloatFieldRefInput<$PrismaModel>
-    gt?: number | FloatFieldRefInput<$PrismaModel>
-    gte?: number | FloatFieldRefInput<$PrismaModel>
-    not?: NestedFloatNullableWithAggregatesFilter<$PrismaModel> | number | null
-    _count?: NestedIntNullableFilter<$PrismaModel>
-    _avg?: NestedFloatNullableFilter<$PrismaModel>
-    _sum?: NestedFloatNullableFilter<$PrismaModel>
-    _min?: NestedFloatNullableFilter<$PrismaModel>
-    _max?: NestedFloatNullableFilter<$PrismaModel>
   }
 
   export type NestedEnumMemberRoleFilter<$PrismaModel = never> = {
@@ -103433,6 +106973,8 @@ export namespace Prisma {
     syncRuns?: ProductSyncRunCreateNestedManyWithoutShopInput
     privateContact?: ShopPrivateContactCreateNestedOneWithoutShopInput
     apiTokens?: ShopApiTokenCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionCreateNestedManyWithoutToShopInput
   }
 
   export type ShopUncheckedCreateWithoutOutboundClicksInput = {
@@ -103483,6 +107025,8 @@ export namespace Prisma {
     syncRuns?: ProductSyncRunUncheckedCreateNestedManyWithoutShopInput
     privateContact?: ShopPrivateContactUncheckedCreateNestedOneWithoutShopInput
     apiTokens?: ShopApiTokenUncheckedCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionUncheckedCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionUncheckedCreateNestedManyWithoutToShopInput
   }
 
   export type ShopCreateOrConnectWithoutOutboundClicksInput = {
@@ -103651,6 +107195,8 @@ export namespace Prisma {
     syncRuns?: ProductSyncRunUpdateManyWithoutShopNestedInput
     privateContact?: ShopPrivateContactUpdateOneWithoutShopNestedInput
     apiTokens?: ShopApiTokenUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopUncheckedUpdateWithoutOutboundClicksInput = {
@@ -103701,6 +107247,8 @@ export namespace Prisma {
     syncRuns?: ProductSyncRunUncheckedUpdateManyWithoutShopNestedInput
     privateContact?: ShopPrivateContactUncheckedUpdateOneWithoutShopNestedInput
     apiTokens?: ShopApiTokenUncheckedUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUncheckedUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUncheckedUpdateManyWithoutToShopNestedInput
   }
 
   export type ProductUpsertWithoutOutboundClicksInput = {
@@ -104154,6 +107702,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionCreateNestedManyWithoutToShopInput
   }
 
   export type ShopUncheckedCreateWithoutEventsInput = {
@@ -104204,6 +107754,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickUncheckedCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenUncheckedCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionUncheckedCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionUncheckedCreateNestedManyWithoutToShopInput
   }
 
   export type ShopCreateOrConnectWithoutEventsInput = {
@@ -104270,6 +107822,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopUncheckedUpdateWithoutEventsInput = {
@@ -104320,6 +107874,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUncheckedUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUncheckedUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUncheckedUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUncheckedUpdateManyWithoutToShopNestedInput
   }
 
   export type PostCreateWithoutSubredditInput = {
@@ -106004,6 +109560,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionCreateNestedManyWithoutToShopInput
   }
 
   export type ShopUncheckedCreateWithoutInvitesInput = {
@@ -106054,6 +109612,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickUncheckedCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenUncheckedCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionUncheckedCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionUncheckedCreateNestedManyWithoutToShopInput
   }
 
   export type ShopCreateOrConnectWithoutInvitesInput = {
@@ -106197,6 +109757,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopUncheckedUpdateWithoutInvitesInput = {
@@ -106247,6 +109809,611 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUncheckedUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUncheckedUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUncheckedUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUncheckedUpdateManyWithoutToShopNestedInput
+  }
+
+  export type ShopCreateWithoutConnectionsFromInput = {
+    id?: string
+    ownerName: string
+    bio?: string | null
+    description?: string | null
+    ownerPhoto?: string | null
+    logoPhoto?: string | null
+    coverPhoto?: string | null
+    phone?: string | null
+    email?: string | null
+    website?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    attributeTags?: ShopCreateattributeTagsInput | string[]
+    name: string
+    isPublic?: boolean
+    slug?: string | null
+    previousSlugs?: ShopCreatepreviousSlugsInput | string[]
+    socialLinks?: ShopCreatesocialLinksInput | string[]
+    sector?: string | null
+    collabOffers?: string | null
+    collabOfferTags?: ShopCreatecollabOfferTagsInput | string[]
+    collabNeeds?: string | null
+    collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
+    locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
+    seoTitle?: string | null
+    seoDescription?: string | null
+    seoImage?: string | null
+    seoNoIndex?: boolean
+    syncPlatform?: $Enums.ProductScrapeMethod | null
+    syncEnabled?: boolean
+    syncUrl?: string | null
+    allowInsecureOrigin?: boolean
+    lastSyncedAt?: Date | string | null
+    shopSector?: ShopSectorCreateNestedOneWithoutShopsInput
+    events?: EventCreateNestedManyWithoutShopInput
+    products?: ProductCreateNestedManyWithoutShopInput
+    services?: ServiceCreateNestedManyWithoutShopInput
+    invites?: PlatformInviteCreateNestedManyWithoutShopInput
+    owner: UserCreateNestedOneWithoutShopsInput
+    address?: ShopAddressCreateNestedOneWithoutShopInput
+    websiteProvision?: WebsiteProvisionCreateNestedOneWithoutShopInput
+    syncRuns?: ProductSyncRunCreateNestedManyWithoutShopInput
+    privateContact?: ShopPrivateContactCreateNestedOneWithoutShopInput
+    outboundClicks?: OutboundClickCreateNestedManyWithoutShopInput
+    apiTokens?: ShopApiTokenCreateNestedManyWithoutShopInput
+    connectionsTo?: ShopConnectionCreateNestedManyWithoutToShopInput
+  }
+
+  export type ShopUncheckedCreateWithoutConnectionsFromInput = {
+    id?: string
+    ownerName: string
+    bio?: string | null
+    description?: string | null
+    ownerPhoto?: string | null
+    logoPhoto?: string | null
+    coverPhoto?: string | null
+    phone?: string | null
+    email?: string | null
+    website?: string | null
+    ownerId: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    attributeTags?: ShopCreateattributeTagsInput | string[]
+    name: string
+    isPublic?: boolean
+    slug?: string | null
+    previousSlugs?: ShopCreatepreviousSlugsInput | string[]
+    socialLinks?: ShopCreatesocialLinksInput | string[]
+    sector?: string | null
+    sectorId?: string | null
+    collabOffers?: string | null
+    collabOfferTags?: ShopCreatecollabOfferTagsInput | string[]
+    collabNeeds?: string | null
+    collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
+    locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
+    seoTitle?: string | null
+    seoDescription?: string | null
+    seoImage?: string | null
+    seoNoIndex?: boolean
+    syncPlatform?: $Enums.ProductScrapeMethod | null
+    syncEnabled?: boolean
+    syncUrl?: string | null
+    allowInsecureOrigin?: boolean
+    lastSyncedAt?: Date | string | null
+    events?: EventUncheckedCreateNestedManyWithoutShopInput
+    products?: ProductUncheckedCreateNestedManyWithoutShopInput
+    services?: ServiceUncheckedCreateNestedManyWithoutShopInput
+    invites?: PlatformInviteUncheckedCreateNestedManyWithoutShopInput
+    address?: ShopAddressUncheckedCreateNestedOneWithoutShopInput
+    websiteProvision?: WebsiteProvisionUncheckedCreateNestedOneWithoutShopInput
+    syncRuns?: ProductSyncRunUncheckedCreateNestedManyWithoutShopInput
+    privateContact?: ShopPrivateContactUncheckedCreateNestedOneWithoutShopInput
+    outboundClicks?: OutboundClickUncheckedCreateNestedManyWithoutShopInput
+    apiTokens?: ShopApiTokenUncheckedCreateNestedManyWithoutShopInput
+    connectionsTo?: ShopConnectionUncheckedCreateNestedManyWithoutToShopInput
+  }
+
+  export type ShopCreateOrConnectWithoutConnectionsFromInput = {
+    where: ShopWhereUniqueInput
+    create: XOR<ShopCreateWithoutConnectionsFromInput, ShopUncheckedCreateWithoutConnectionsFromInput>
+  }
+
+  export type ShopCreateWithoutConnectionsToInput = {
+    id?: string
+    ownerName: string
+    bio?: string | null
+    description?: string | null
+    ownerPhoto?: string | null
+    logoPhoto?: string | null
+    coverPhoto?: string | null
+    phone?: string | null
+    email?: string | null
+    website?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    attributeTags?: ShopCreateattributeTagsInput | string[]
+    name: string
+    isPublic?: boolean
+    slug?: string | null
+    previousSlugs?: ShopCreatepreviousSlugsInput | string[]
+    socialLinks?: ShopCreatesocialLinksInput | string[]
+    sector?: string | null
+    collabOffers?: string | null
+    collabOfferTags?: ShopCreatecollabOfferTagsInput | string[]
+    collabNeeds?: string | null
+    collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
+    locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
+    seoTitle?: string | null
+    seoDescription?: string | null
+    seoImage?: string | null
+    seoNoIndex?: boolean
+    syncPlatform?: $Enums.ProductScrapeMethod | null
+    syncEnabled?: boolean
+    syncUrl?: string | null
+    allowInsecureOrigin?: boolean
+    lastSyncedAt?: Date | string | null
+    shopSector?: ShopSectorCreateNestedOneWithoutShopsInput
+    events?: EventCreateNestedManyWithoutShopInput
+    products?: ProductCreateNestedManyWithoutShopInput
+    services?: ServiceCreateNestedManyWithoutShopInput
+    invites?: PlatformInviteCreateNestedManyWithoutShopInput
+    owner: UserCreateNestedOneWithoutShopsInput
+    address?: ShopAddressCreateNestedOneWithoutShopInput
+    websiteProvision?: WebsiteProvisionCreateNestedOneWithoutShopInput
+    syncRuns?: ProductSyncRunCreateNestedManyWithoutShopInput
+    privateContact?: ShopPrivateContactCreateNestedOneWithoutShopInput
+    outboundClicks?: OutboundClickCreateNestedManyWithoutShopInput
+    apiTokens?: ShopApiTokenCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionCreateNestedManyWithoutFromShopInput
+  }
+
+  export type ShopUncheckedCreateWithoutConnectionsToInput = {
+    id?: string
+    ownerName: string
+    bio?: string | null
+    description?: string | null
+    ownerPhoto?: string | null
+    logoPhoto?: string | null
+    coverPhoto?: string | null
+    phone?: string | null
+    email?: string | null
+    website?: string | null
+    ownerId: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    attributeTags?: ShopCreateattributeTagsInput | string[]
+    name: string
+    isPublic?: boolean
+    slug?: string | null
+    previousSlugs?: ShopCreatepreviousSlugsInput | string[]
+    socialLinks?: ShopCreatesocialLinksInput | string[]
+    sector?: string | null
+    sectorId?: string | null
+    collabOffers?: string | null
+    collabOfferTags?: ShopCreatecollabOfferTagsInput | string[]
+    collabNeeds?: string | null
+    collabNeedTags?: ShopCreatecollabNeedTagsInput | string[]
+    locationType?: $Enums.ShopLocationType
+    sellsOnline?: boolean
+    shipsTo?: $Enums.ShippingScope
+    serviceRadiusMiles?: number | null
+    seoTitle?: string | null
+    seoDescription?: string | null
+    seoImage?: string | null
+    seoNoIndex?: boolean
+    syncPlatform?: $Enums.ProductScrapeMethod | null
+    syncEnabled?: boolean
+    syncUrl?: string | null
+    allowInsecureOrigin?: boolean
+    lastSyncedAt?: Date | string | null
+    events?: EventUncheckedCreateNestedManyWithoutShopInput
+    products?: ProductUncheckedCreateNestedManyWithoutShopInput
+    services?: ServiceUncheckedCreateNestedManyWithoutShopInput
+    invites?: PlatformInviteUncheckedCreateNestedManyWithoutShopInput
+    address?: ShopAddressUncheckedCreateNestedOneWithoutShopInput
+    websiteProvision?: WebsiteProvisionUncheckedCreateNestedOneWithoutShopInput
+    syncRuns?: ProductSyncRunUncheckedCreateNestedManyWithoutShopInput
+    privateContact?: ShopPrivateContactUncheckedCreateNestedOneWithoutShopInput
+    outboundClicks?: OutboundClickUncheckedCreateNestedManyWithoutShopInput
+    apiTokens?: ShopApiTokenUncheckedCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionUncheckedCreateNestedManyWithoutFromShopInput
+  }
+
+  export type ShopCreateOrConnectWithoutConnectionsToInput = {
+    where: ShopWhereUniqueInput
+    create: XOR<ShopCreateWithoutConnectionsToInput, ShopUncheckedCreateWithoutConnectionsToInput>
+  }
+
+  export type MapPlaceCreateWithoutConnectionsInput = {
+    id?: string
+    name: string
+    description?: string | null
+    website?: string | null
+    street?: string | null
+    city?: string | null
+    state?: string | null
+    zip?: string | null
+    latitude?: number | null
+    longitude?: number | null
+    geocodePrecision?: string | null
+    geocodedAt?: Date | string | null
+    upcoming?: boolean
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type MapPlaceUncheckedCreateWithoutConnectionsInput = {
+    id?: string
+    name: string
+    description?: string | null
+    website?: string | null
+    street?: string | null
+    city?: string | null
+    state?: string | null
+    zip?: string | null
+    latitude?: number | null
+    longitude?: number | null
+    geocodePrecision?: string | null
+    geocodedAt?: Date | string | null
+    upcoming?: boolean
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type MapPlaceCreateOrConnectWithoutConnectionsInput = {
+    where: MapPlaceWhereUniqueInput
+    create: XOR<MapPlaceCreateWithoutConnectionsInput, MapPlaceUncheckedCreateWithoutConnectionsInput>
+  }
+
+  export type ShopUpsertWithoutConnectionsFromInput = {
+    update: XOR<ShopUpdateWithoutConnectionsFromInput, ShopUncheckedUpdateWithoutConnectionsFromInput>
+    create: XOR<ShopCreateWithoutConnectionsFromInput, ShopUncheckedCreateWithoutConnectionsFromInput>
+    where?: ShopWhereInput
+  }
+
+  export type ShopUpdateToOneWithWhereWithoutConnectionsFromInput = {
+    where?: ShopWhereInput
+    data: XOR<ShopUpdateWithoutConnectionsFromInput, ShopUncheckedUpdateWithoutConnectionsFromInput>
+  }
+
+  export type ShopUpdateWithoutConnectionsFromInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerName?: StringFieldUpdateOperationsInput | string
+    bio?: NullableStringFieldUpdateOperationsInput | string | null
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    ownerPhoto?: NullableStringFieldUpdateOperationsInput | string | null
+    logoPhoto?: NullableStringFieldUpdateOperationsInput | string | null
+    coverPhoto?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    attributeTags?: ShopUpdateattributeTagsInput | string[]
+    name?: StringFieldUpdateOperationsInput | string
+    isPublic?: BoolFieldUpdateOperationsInput | boolean
+    slug?: NullableStringFieldUpdateOperationsInput | string | null
+    previousSlugs?: ShopUpdatepreviousSlugsInput | string[]
+    socialLinks?: ShopUpdatesocialLinksInput | string[]
+    sector?: NullableStringFieldUpdateOperationsInput | string | null
+    collabOffers?: NullableStringFieldUpdateOperationsInput | string | null
+    collabOfferTags?: ShopUpdatecollabOfferTagsInput | string[]
+    collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
+    collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
+    locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
+    seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
+    seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
+    seoImage?: NullableStringFieldUpdateOperationsInput | string | null
+    seoNoIndex?: BoolFieldUpdateOperationsInput | boolean
+    syncPlatform?: NullableEnumProductScrapeMethodFieldUpdateOperationsInput | $Enums.ProductScrapeMethod | null
+    syncEnabled?: BoolFieldUpdateOperationsInput | boolean
+    syncUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    allowInsecureOrigin?: BoolFieldUpdateOperationsInput | boolean
+    lastSyncedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    shopSector?: ShopSectorUpdateOneWithoutShopsNestedInput
+    events?: EventUpdateManyWithoutShopNestedInput
+    products?: ProductUpdateManyWithoutShopNestedInput
+    services?: ServiceUpdateManyWithoutShopNestedInput
+    invites?: PlatformInviteUpdateManyWithoutShopNestedInput
+    owner?: UserUpdateOneRequiredWithoutShopsNestedInput
+    address?: ShopAddressUpdateOneWithoutShopNestedInput
+    websiteProvision?: WebsiteProvisionUpdateOneWithoutShopNestedInput
+    syncRuns?: ProductSyncRunUpdateManyWithoutShopNestedInput
+    privateContact?: ShopPrivateContactUpdateOneWithoutShopNestedInput
+    outboundClicks?: OutboundClickUpdateManyWithoutShopNestedInput
+    apiTokens?: ShopApiTokenUpdateManyWithoutShopNestedInput
+    connectionsTo?: ShopConnectionUpdateManyWithoutToShopNestedInput
+  }
+
+  export type ShopUncheckedUpdateWithoutConnectionsFromInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerName?: StringFieldUpdateOperationsInput | string
+    bio?: NullableStringFieldUpdateOperationsInput | string | null
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    ownerPhoto?: NullableStringFieldUpdateOperationsInput | string | null
+    logoPhoto?: NullableStringFieldUpdateOperationsInput | string | null
+    coverPhoto?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    ownerId?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    attributeTags?: ShopUpdateattributeTagsInput | string[]
+    name?: StringFieldUpdateOperationsInput | string
+    isPublic?: BoolFieldUpdateOperationsInput | boolean
+    slug?: NullableStringFieldUpdateOperationsInput | string | null
+    previousSlugs?: ShopUpdatepreviousSlugsInput | string[]
+    socialLinks?: ShopUpdatesocialLinksInput | string[]
+    sector?: NullableStringFieldUpdateOperationsInput | string | null
+    sectorId?: NullableStringFieldUpdateOperationsInput | string | null
+    collabOffers?: NullableStringFieldUpdateOperationsInput | string | null
+    collabOfferTags?: ShopUpdatecollabOfferTagsInput | string[]
+    collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
+    collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
+    locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
+    seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
+    seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
+    seoImage?: NullableStringFieldUpdateOperationsInput | string | null
+    seoNoIndex?: BoolFieldUpdateOperationsInput | boolean
+    syncPlatform?: NullableEnumProductScrapeMethodFieldUpdateOperationsInput | $Enums.ProductScrapeMethod | null
+    syncEnabled?: BoolFieldUpdateOperationsInput | boolean
+    syncUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    allowInsecureOrigin?: BoolFieldUpdateOperationsInput | boolean
+    lastSyncedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    events?: EventUncheckedUpdateManyWithoutShopNestedInput
+    products?: ProductUncheckedUpdateManyWithoutShopNestedInput
+    services?: ServiceUncheckedUpdateManyWithoutShopNestedInput
+    invites?: PlatformInviteUncheckedUpdateManyWithoutShopNestedInput
+    address?: ShopAddressUncheckedUpdateOneWithoutShopNestedInput
+    websiteProvision?: WebsiteProvisionUncheckedUpdateOneWithoutShopNestedInput
+    syncRuns?: ProductSyncRunUncheckedUpdateManyWithoutShopNestedInput
+    privateContact?: ShopPrivateContactUncheckedUpdateOneWithoutShopNestedInput
+    outboundClicks?: OutboundClickUncheckedUpdateManyWithoutShopNestedInput
+    apiTokens?: ShopApiTokenUncheckedUpdateManyWithoutShopNestedInput
+    connectionsTo?: ShopConnectionUncheckedUpdateManyWithoutToShopNestedInput
+  }
+
+  export type ShopUpsertWithoutConnectionsToInput = {
+    update: XOR<ShopUpdateWithoutConnectionsToInput, ShopUncheckedUpdateWithoutConnectionsToInput>
+    create: XOR<ShopCreateWithoutConnectionsToInput, ShopUncheckedCreateWithoutConnectionsToInput>
+    where?: ShopWhereInput
+  }
+
+  export type ShopUpdateToOneWithWhereWithoutConnectionsToInput = {
+    where?: ShopWhereInput
+    data: XOR<ShopUpdateWithoutConnectionsToInput, ShopUncheckedUpdateWithoutConnectionsToInput>
+  }
+
+  export type ShopUpdateWithoutConnectionsToInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerName?: StringFieldUpdateOperationsInput | string
+    bio?: NullableStringFieldUpdateOperationsInput | string | null
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    ownerPhoto?: NullableStringFieldUpdateOperationsInput | string | null
+    logoPhoto?: NullableStringFieldUpdateOperationsInput | string | null
+    coverPhoto?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    attributeTags?: ShopUpdateattributeTagsInput | string[]
+    name?: StringFieldUpdateOperationsInput | string
+    isPublic?: BoolFieldUpdateOperationsInput | boolean
+    slug?: NullableStringFieldUpdateOperationsInput | string | null
+    previousSlugs?: ShopUpdatepreviousSlugsInput | string[]
+    socialLinks?: ShopUpdatesocialLinksInput | string[]
+    sector?: NullableStringFieldUpdateOperationsInput | string | null
+    collabOffers?: NullableStringFieldUpdateOperationsInput | string | null
+    collabOfferTags?: ShopUpdatecollabOfferTagsInput | string[]
+    collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
+    collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
+    locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
+    seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
+    seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
+    seoImage?: NullableStringFieldUpdateOperationsInput | string | null
+    seoNoIndex?: BoolFieldUpdateOperationsInput | boolean
+    syncPlatform?: NullableEnumProductScrapeMethodFieldUpdateOperationsInput | $Enums.ProductScrapeMethod | null
+    syncEnabled?: BoolFieldUpdateOperationsInput | boolean
+    syncUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    allowInsecureOrigin?: BoolFieldUpdateOperationsInput | boolean
+    lastSyncedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    shopSector?: ShopSectorUpdateOneWithoutShopsNestedInput
+    events?: EventUpdateManyWithoutShopNestedInput
+    products?: ProductUpdateManyWithoutShopNestedInput
+    services?: ServiceUpdateManyWithoutShopNestedInput
+    invites?: PlatformInviteUpdateManyWithoutShopNestedInput
+    owner?: UserUpdateOneRequiredWithoutShopsNestedInput
+    address?: ShopAddressUpdateOneWithoutShopNestedInput
+    websiteProvision?: WebsiteProvisionUpdateOneWithoutShopNestedInput
+    syncRuns?: ProductSyncRunUpdateManyWithoutShopNestedInput
+    privateContact?: ShopPrivateContactUpdateOneWithoutShopNestedInput
+    outboundClicks?: OutboundClickUpdateManyWithoutShopNestedInput
+    apiTokens?: ShopApiTokenUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUpdateManyWithoutFromShopNestedInput
+  }
+
+  export type ShopUncheckedUpdateWithoutConnectionsToInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    ownerName?: StringFieldUpdateOperationsInput | string
+    bio?: NullableStringFieldUpdateOperationsInput | string | null
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    ownerPhoto?: NullableStringFieldUpdateOperationsInput | string | null
+    logoPhoto?: NullableStringFieldUpdateOperationsInput | string | null
+    coverPhoto?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    ownerId?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    attributeTags?: ShopUpdateattributeTagsInput | string[]
+    name?: StringFieldUpdateOperationsInput | string
+    isPublic?: BoolFieldUpdateOperationsInput | boolean
+    slug?: NullableStringFieldUpdateOperationsInput | string | null
+    previousSlugs?: ShopUpdatepreviousSlugsInput | string[]
+    socialLinks?: ShopUpdatesocialLinksInput | string[]
+    sector?: NullableStringFieldUpdateOperationsInput | string | null
+    sectorId?: NullableStringFieldUpdateOperationsInput | string | null
+    collabOffers?: NullableStringFieldUpdateOperationsInput | string | null
+    collabOfferTags?: ShopUpdatecollabOfferTagsInput | string[]
+    collabNeeds?: NullableStringFieldUpdateOperationsInput | string | null
+    collabNeedTags?: ShopUpdatecollabNeedTagsInput | string[]
+    locationType?: EnumShopLocationTypeFieldUpdateOperationsInput | $Enums.ShopLocationType
+    sellsOnline?: BoolFieldUpdateOperationsInput | boolean
+    shipsTo?: EnumShippingScopeFieldUpdateOperationsInput | $Enums.ShippingScope
+    serviceRadiusMiles?: NullableIntFieldUpdateOperationsInput | number | null
+    seoTitle?: NullableStringFieldUpdateOperationsInput | string | null
+    seoDescription?: NullableStringFieldUpdateOperationsInput | string | null
+    seoImage?: NullableStringFieldUpdateOperationsInput | string | null
+    seoNoIndex?: BoolFieldUpdateOperationsInput | boolean
+    syncPlatform?: NullableEnumProductScrapeMethodFieldUpdateOperationsInput | $Enums.ProductScrapeMethod | null
+    syncEnabled?: BoolFieldUpdateOperationsInput | boolean
+    syncUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    allowInsecureOrigin?: BoolFieldUpdateOperationsInput | boolean
+    lastSyncedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    events?: EventUncheckedUpdateManyWithoutShopNestedInput
+    products?: ProductUncheckedUpdateManyWithoutShopNestedInput
+    services?: ServiceUncheckedUpdateManyWithoutShopNestedInput
+    invites?: PlatformInviteUncheckedUpdateManyWithoutShopNestedInput
+    address?: ShopAddressUncheckedUpdateOneWithoutShopNestedInput
+    websiteProvision?: WebsiteProvisionUncheckedUpdateOneWithoutShopNestedInput
+    syncRuns?: ProductSyncRunUncheckedUpdateManyWithoutShopNestedInput
+    privateContact?: ShopPrivateContactUncheckedUpdateOneWithoutShopNestedInput
+    outboundClicks?: OutboundClickUncheckedUpdateManyWithoutShopNestedInput
+    apiTokens?: ShopApiTokenUncheckedUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUncheckedUpdateManyWithoutFromShopNestedInput
+  }
+
+  export type MapPlaceUpsertWithoutConnectionsInput = {
+    update: XOR<MapPlaceUpdateWithoutConnectionsInput, MapPlaceUncheckedUpdateWithoutConnectionsInput>
+    create: XOR<MapPlaceCreateWithoutConnectionsInput, MapPlaceUncheckedCreateWithoutConnectionsInput>
+    where?: MapPlaceWhereInput
+  }
+
+  export type MapPlaceUpdateToOneWithWhereWithoutConnectionsInput = {
+    where?: MapPlaceWhereInput
+    data: XOR<MapPlaceUpdateWithoutConnectionsInput, MapPlaceUncheckedUpdateWithoutConnectionsInput>
+  }
+
+  export type MapPlaceUpdateWithoutConnectionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    street?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    zip?: NullableStringFieldUpdateOperationsInput | string | null
+    latitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    longitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    geocodePrecision?: NullableStringFieldUpdateOperationsInput | string | null
+    geocodedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    upcoming?: BoolFieldUpdateOperationsInput | boolean
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type MapPlaceUncheckedUpdateWithoutConnectionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    street?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    zip?: NullableStringFieldUpdateOperationsInput | string | null
+    latitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    longitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    geocodePrecision?: NullableStringFieldUpdateOperationsInput | string | null
+    geocodedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    upcoming?: BoolFieldUpdateOperationsInput | boolean
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ShopConnectionCreateWithoutToPlaceInput = {
+    id?: string
+    kind: $Enums.ShopConnectionKind
+    note?: string | null
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    fromShop: ShopCreateNestedOneWithoutConnectionsFromInput
+    toShop?: ShopCreateNestedOneWithoutConnectionsToInput
+  }
+
+  export type ShopConnectionUncheckedCreateWithoutToPlaceInput = {
+    id?: string
+    fromShopId: string
+    toShopId?: string | null
+    kind: $Enums.ShopConnectionKind
+    note?: string | null
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ShopConnectionCreateOrConnectWithoutToPlaceInput = {
+    where: ShopConnectionWhereUniqueInput
+    create: XOR<ShopConnectionCreateWithoutToPlaceInput, ShopConnectionUncheckedCreateWithoutToPlaceInput>
+  }
+
+  export type ShopConnectionCreateManyToPlaceInputEnvelope = {
+    data: ShopConnectionCreateManyToPlaceInput | ShopConnectionCreateManyToPlaceInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type ShopConnectionUpsertWithWhereUniqueWithoutToPlaceInput = {
+    where: ShopConnectionWhereUniqueInput
+    update: XOR<ShopConnectionUpdateWithoutToPlaceInput, ShopConnectionUncheckedUpdateWithoutToPlaceInput>
+    create: XOR<ShopConnectionCreateWithoutToPlaceInput, ShopConnectionUncheckedCreateWithoutToPlaceInput>
+  }
+
+  export type ShopConnectionUpdateWithWhereUniqueWithoutToPlaceInput = {
+    where: ShopConnectionWhereUniqueInput
+    data: XOR<ShopConnectionUpdateWithoutToPlaceInput, ShopConnectionUncheckedUpdateWithoutToPlaceInput>
+  }
+
+  export type ShopConnectionUpdateManyWithWhereWithoutToPlaceInput = {
+    where: ShopConnectionScalarWhereInput
+    data: XOR<ShopConnectionUpdateManyMutationInput, ShopConnectionUncheckedUpdateManyWithoutToPlaceInput>
+  }
+
+  export type ShopConnectionScalarWhereInput = {
+    AND?: ShopConnectionScalarWhereInput | ShopConnectionScalarWhereInput[]
+    OR?: ShopConnectionScalarWhereInput[]
+    NOT?: ShopConnectionScalarWhereInput | ShopConnectionScalarWhereInput[]
+    id?: StringFilter<"ShopConnection"> | string
+    fromShopId?: StringFilter<"ShopConnection"> | string
+    toShopId?: StringNullableFilter<"ShopConnection"> | string | null
+    toPlaceId?: StringNullableFilter<"ShopConnection"> | string | null
+    kind?: EnumShopConnectionKindFilter<"ShopConnection"> | $Enums.ShopConnectionKind
+    note?: StringNullableFilter<"ShopConnection"> | string | null
+    createdById?: StringFilter<"ShopConnection"> | string
+    createdAt?: DateTimeFilter<"ShopConnection"> | Date | string
+    updatedAt?: DateTimeFilter<"ShopConnection"> | Date | string
   }
 
   export type ShopCreateWithoutSyncRunsInput = {
@@ -106297,6 +110464,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionCreateNestedManyWithoutToShopInput
   }
 
   export type ShopUncheckedCreateWithoutSyncRunsInput = {
@@ -106347,6 +110516,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickUncheckedCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenUncheckedCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionUncheckedCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionUncheckedCreateNestedManyWithoutToShopInput
   }
 
   export type ShopCreateOrConnectWithoutSyncRunsInput = {
@@ -106445,6 +110616,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopUncheckedUpdateWithoutSyncRunsInput = {
@@ -106495,6 +110668,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUncheckedUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUncheckedUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUncheckedUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUncheckedUpdateManyWithoutToShopNestedInput
   }
 
   export type ProductSyncProposalUpsertWithWhereUniqueWithoutRunInput = {
@@ -106768,6 +110943,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionCreateNestedManyWithoutToShopInput
   }
 
   export type ShopUncheckedCreateWithoutServicesInput = {
@@ -106818,6 +110995,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickUncheckedCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenUncheckedCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionUncheckedCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionUncheckedCreateNestedManyWithoutToShopInput
   }
 
   export type ShopCreateOrConnectWithoutServicesInput = {
@@ -106935,6 +111114,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopUncheckedUpdateWithoutServicesInput = {
@@ -106985,6 +111166,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUncheckedUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUncheckedUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUncheckedUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUncheckedUpdateManyWithoutToShopNestedInput
   }
 
   export type CategoryUpsertWithWhereUniqueWithoutServicesInput = {
@@ -107080,6 +111263,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionCreateNestedManyWithoutToShopInput
   }
 
   export type ShopUncheckedCreateWithoutProductsInput = {
@@ -107130,6 +111315,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickUncheckedCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenUncheckedCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionUncheckedCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionUncheckedCreateNestedManyWithoutToShopInput
   }
 
   export type ShopCreateOrConnectWithoutProductsInput = {
@@ -107279,6 +111466,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopUncheckedUpdateWithoutProductsInput = {
@@ -107329,6 +111518,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUncheckedUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUncheckedUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUncheckedUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUncheckedUpdateManyWithoutToShopNestedInput
   }
 
   export type CategoryUpsertWithWhereUniqueWithoutProductsInput = {
@@ -107427,6 +111618,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionCreateNestedManyWithoutToShopInput
   }
 
   export type ShopUncheckedCreateWithoutShopSectorInput = {
@@ -107477,6 +111670,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickUncheckedCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenUncheckedCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionUncheckedCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionUncheckedCreateNestedManyWithoutToShopInput
   }
 
   export type ShopCreateOrConnectWithoutShopSectorInput = {
@@ -108090,6 +112285,70 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type ShopConnectionCreateWithoutFromShopInput = {
+    id?: string
+    kind: $Enums.ShopConnectionKind
+    note?: string | null
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    toShop?: ShopCreateNestedOneWithoutConnectionsToInput
+    toPlace?: MapPlaceCreateNestedOneWithoutConnectionsInput
+  }
+
+  export type ShopConnectionUncheckedCreateWithoutFromShopInput = {
+    id?: string
+    toShopId?: string | null
+    toPlaceId?: string | null
+    kind: $Enums.ShopConnectionKind
+    note?: string | null
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ShopConnectionCreateOrConnectWithoutFromShopInput = {
+    where: ShopConnectionWhereUniqueInput
+    create: XOR<ShopConnectionCreateWithoutFromShopInput, ShopConnectionUncheckedCreateWithoutFromShopInput>
+  }
+
+  export type ShopConnectionCreateManyFromShopInputEnvelope = {
+    data: ShopConnectionCreateManyFromShopInput | ShopConnectionCreateManyFromShopInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type ShopConnectionCreateWithoutToShopInput = {
+    id?: string
+    kind: $Enums.ShopConnectionKind
+    note?: string | null
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    fromShop: ShopCreateNestedOneWithoutConnectionsFromInput
+    toPlace?: MapPlaceCreateNestedOneWithoutConnectionsInput
+  }
+
+  export type ShopConnectionUncheckedCreateWithoutToShopInput = {
+    id?: string
+    fromShopId: string
+    toPlaceId?: string | null
+    kind: $Enums.ShopConnectionKind
+    note?: string | null
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ShopConnectionCreateOrConnectWithoutToShopInput = {
+    where: ShopConnectionWhereUniqueInput
+    create: XOR<ShopConnectionCreateWithoutToShopInput, ShopConnectionUncheckedCreateWithoutToShopInput>
+  }
+
+  export type ShopConnectionCreateManyToShopInputEnvelope = {
+    data: ShopConnectionCreateManyToShopInput | ShopConnectionCreateManyToShopInput[]
+    skipDuplicates?: boolean
+  }
+
   export type ShopSectorUpsertWithoutShopsInput = {
     update: XOR<ShopSectorUpdateWithoutShopsInput, ShopSectorUncheckedUpdateWithoutShopsInput>
     create: XOR<ShopSectorCreateWithoutShopsInput, ShopSectorUncheckedCreateWithoutShopsInput>
@@ -108553,6 +112812,38 @@ export namespace Prisma {
     revokedAt?: DateTimeNullableFilter<"ShopApiToken"> | Date | string | null
   }
 
+  export type ShopConnectionUpsertWithWhereUniqueWithoutFromShopInput = {
+    where: ShopConnectionWhereUniqueInput
+    update: XOR<ShopConnectionUpdateWithoutFromShopInput, ShopConnectionUncheckedUpdateWithoutFromShopInput>
+    create: XOR<ShopConnectionCreateWithoutFromShopInput, ShopConnectionUncheckedCreateWithoutFromShopInput>
+  }
+
+  export type ShopConnectionUpdateWithWhereUniqueWithoutFromShopInput = {
+    where: ShopConnectionWhereUniqueInput
+    data: XOR<ShopConnectionUpdateWithoutFromShopInput, ShopConnectionUncheckedUpdateWithoutFromShopInput>
+  }
+
+  export type ShopConnectionUpdateManyWithWhereWithoutFromShopInput = {
+    where: ShopConnectionScalarWhereInput
+    data: XOR<ShopConnectionUpdateManyMutationInput, ShopConnectionUncheckedUpdateManyWithoutFromShopInput>
+  }
+
+  export type ShopConnectionUpsertWithWhereUniqueWithoutToShopInput = {
+    where: ShopConnectionWhereUniqueInput
+    update: XOR<ShopConnectionUpdateWithoutToShopInput, ShopConnectionUncheckedUpdateWithoutToShopInput>
+    create: XOR<ShopConnectionCreateWithoutToShopInput, ShopConnectionUncheckedCreateWithoutToShopInput>
+  }
+
+  export type ShopConnectionUpdateWithWhereUniqueWithoutToShopInput = {
+    where: ShopConnectionWhereUniqueInput
+    data: XOR<ShopConnectionUpdateWithoutToShopInput, ShopConnectionUncheckedUpdateWithoutToShopInput>
+  }
+
+  export type ShopConnectionUpdateManyWithWhereWithoutToShopInput = {
+    where: ShopConnectionScalarWhereInput
+    data: XOR<ShopConnectionUpdateManyMutationInput, ShopConnectionUncheckedUpdateManyWithoutToShopInput>
+  }
+
   export type ShopCreateWithoutAddressInput = {
     id?: string
     ownerName: string
@@ -108601,6 +112892,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionCreateNestedManyWithoutToShopInput
   }
 
   export type ShopUncheckedCreateWithoutAddressInput = {
@@ -108651,6 +112944,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickUncheckedCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenUncheckedCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionUncheckedCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionUncheckedCreateNestedManyWithoutToShopInput
   }
 
   export type ShopCreateOrConnectWithoutAddressInput = {
@@ -108717,6 +113012,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopUncheckedUpdateWithoutAddressInput = {
@@ -108767,6 +113064,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUncheckedUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUncheckedUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUncheckedUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUncheckedUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopCreateWithoutPrivateContactInput = {
@@ -108817,6 +113116,8 @@ export namespace Prisma {
     syncRuns?: ProductSyncRunCreateNestedManyWithoutShopInput
     outboundClicks?: OutboundClickCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionCreateNestedManyWithoutToShopInput
   }
 
   export type ShopUncheckedCreateWithoutPrivateContactInput = {
@@ -108867,6 +113168,8 @@ export namespace Prisma {
     syncRuns?: ProductSyncRunUncheckedCreateNestedManyWithoutShopInput
     outboundClicks?: OutboundClickUncheckedCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenUncheckedCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionUncheckedCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionUncheckedCreateNestedManyWithoutToShopInput
   }
 
   export type ShopCreateOrConnectWithoutPrivateContactInput = {
@@ -108933,6 +113236,8 @@ export namespace Prisma {
     syncRuns?: ProductSyncRunUpdateManyWithoutShopNestedInput
     outboundClicks?: OutboundClickUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopUncheckedUpdateWithoutPrivateContactInput = {
@@ -108983,6 +113288,8 @@ export namespace Prisma {
     syncRuns?: ProductSyncRunUncheckedUpdateManyWithoutShopNestedInput
     outboundClicks?: OutboundClickUncheckedUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUncheckedUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUncheckedUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUncheckedUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopCreateWithoutApiTokensInput = {
@@ -109033,6 +113340,8 @@ export namespace Prisma {
     syncRuns?: ProductSyncRunCreateNestedManyWithoutShopInput
     privateContact?: ShopPrivateContactCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionCreateNestedManyWithoutToShopInput
   }
 
   export type ShopUncheckedCreateWithoutApiTokensInput = {
@@ -109083,6 +113392,8 @@ export namespace Prisma {
     syncRuns?: ProductSyncRunUncheckedCreateNestedManyWithoutShopInput
     privateContact?: ShopPrivateContactUncheckedCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickUncheckedCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionUncheckedCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionUncheckedCreateNestedManyWithoutToShopInput
   }
 
   export type ShopCreateOrConnectWithoutApiTokensInput = {
@@ -109149,6 +113460,8 @@ export namespace Prisma {
     syncRuns?: ProductSyncRunUpdateManyWithoutShopNestedInput
     privateContact?: ShopPrivateContactUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopUncheckedUpdateWithoutApiTokensInput = {
@@ -109199,6 +113512,8 @@ export namespace Prisma {
     syncRuns?: ProductSyncRunUncheckedUpdateManyWithoutShopNestedInput
     privateContact?: ShopPrivateContactUncheckedUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUncheckedUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUncheckedUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUncheckedUpdateManyWithoutToShopNestedInput
   }
 
   export type ConversationCreateWithoutMemberOneInput = {
@@ -116736,6 +121051,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionCreateNestedManyWithoutToShopInput
   }
 
   export type ShopUncheckedCreateWithoutWebsiteProvisionInput = {
@@ -116786,6 +121103,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickUncheckedCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenUncheckedCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionUncheckedCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionUncheckedCreateNestedManyWithoutToShopInput
   }
 
   export type ShopCreateOrConnectWithoutWebsiteProvisionInput = {
@@ -116923,6 +121242,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopUncheckedUpdateWithoutWebsiteProvisionInput = {
@@ -116973,6 +121294,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUncheckedUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUncheckedUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUncheckedUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUncheckedUpdateManyWithoutToShopNestedInput
   }
 
   export type UserUpsertWithoutWebsiteProvisionInput = {
@@ -117761,6 +122084,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionCreateNestedManyWithoutToShopInput
   }
 
   export type ShopUncheckedCreateWithoutOwnerInput = {
@@ -117811,6 +122136,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedCreateNestedOneWithoutShopInput
     outboundClicks?: OutboundClickUncheckedCreateNestedManyWithoutShopInput
     apiTokens?: ShopApiTokenUncheckedCreateNestedManyWithoutShopInput
+    connectionsFrom?: ShopConnectionUncheckedCreateNestedManyWithoutFromShopInput
+    connectionsTo?: ShopConnectionUncheckedCreateNestedManyWithoutToShopInput
   }
 
   export type ShopCreateOrConnectWithoutOwnerInput = {
@@ -119058,6 +123385,50 @@ export namespace Prisma {
     deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
+  export type ShopConnectionCreateManyToPlaceInput = {
+    id?: string
+    fromShopId: string
+    toShopId?: string | null
+    kind: $Enums.ShopConnectionKind
+    note?: string | null
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ShopConnectionUpdateWithoutToPlaceInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: EnumShopConnectionKindFieldUpdateOperationsInput | $Enums.ShopConnectionKind
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    fromShop?: ShopUpdateOneRequiredWithoutConnectionsFromNestedInput
+    toShop?: ShopUpdateOneWithoutConnectionsToNestedInput
+  }
+
+  export type ShopConnectionUncheckedUpdateWithoutToPlaceInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    fromShopId?: StringFieldUpdateOperationsInput | string
+    toShopId?: NullableStringFieldUpdateOperationsInput | string | null
+    kind?: EnumShopConnectionKindFieldUpdateOperationsInput | $Enums.ShopConnectionKind
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ShopConnectionUncheckedUpdateManyWithoutToPlaceInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    fromShopId?: StringFieldUpdateOperationsInput | string
+    toShopId?: NullableStringFieldUpdateOperationsInput | string | null
+    kind?: EnumShopConnectionKindFieldUpdateOperationsInput | $Enums.ShopConnectionKind
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type ProductSyncProposalCreateManyRunInput = {
     id?: string
     productId?: string | null
@@ -119356,6 +123727,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopUncheckedUpdateWithoutShopSectorInput = {
@@ -119406,6 +123779,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUncheckedUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUncheckedUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUncheckedUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUncheckedUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopUncheckedUpdateManyWithoutShopSectorInput = {
@@ -119550,6 +123925,28 @@ export namespace Prisma {
     createdById?: string | null
     lastUsedAt?: Date | string | null
     revokedAt?: Date | string | null
+  }
+
+  export type ShopConnectionCreateManyFromShopInput = {
+    id?: string
+    toShopId?: string | null
+    toPlaceId?: string | null
+    kind: $Enums.ShopConnectionKind
+    note?: string | null
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ShopConnectionCreateManyToShopInput = {
+    id?: string
+    fromShopId: string
+    toPlaceId?: string | null
+    kind: $Enums.ShopConnectionKind
+    note?: string | null
+    createdById: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
   }
 
   export type EventUpdateWithoutShopInput = {
@@ -119874,6 +124271,72 @@ export namespace Prisma {
     createdById?: NullableStringFieldUpdateOperationsInput | string | null
     lastUsedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type ShopConnectionUpdateWithoutFromShopInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: EnumShopConnectionKindFieldUpdateOperationsInput | $Enums.ShopConnectionKind
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    toShop?: ShopUpdateOneWithoutConnectionsToNestedInput
+    toPlace?: MapPlaceUpdateOneWithoutConnectionsNestedInput
+  }
+
+  export type ShopConnectionUncheckedUpdateWithoutFromShopInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    toShopId?: NullableStringFieldUpdateOperationsInput | string | null
+    toPlaceId?: NullableStringFieldUpdateOperationsInput | string | null
+    kind?: EnumShopConnectionKindFieldUpdateOperationsInput | $Enums.ShopConnectionKind
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ShopConnectionUncheckedUpdateManyWithoutFromShopInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    toShopId?: NullableStringFieldUpdateOperationsInput | string | null
+    toPlaceId?: NullableStringFieldUpdateOperationsInput | string | null
+    kind?: EnumShopConnectionKindFieldUpdateOperationsInput | $Enums.ShopConnectionKind
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ShopConnectionUpdateWithoutToShopInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    kind?: EnumShopConnectionKindFieldUpdateOperationsInput | $Enums.ShopConnectionKind
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    fromShop?: ShopUpdateOneRequiredWithoutConnectionsFromNestedInput
+    toPlace?: MapPlaceUpdateOneWithoutConnectionsNestedInput
+  }
+
+  export type ShopConnectionUncheckedUpdateWithoutToShopInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    fromShopId?: StringFieldUpdateOperationsInput | string
+    toPlaceId?: NullableStringFieldUpdateOperationsInput | string | null
+    kind?: EnumShopConnectionKindFieldUpdateOperationsInput | $Enums.ShopConnectionKind
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ShopConnectionUncheckedUpdateManyWithoutToShopInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    fromShopId?: StringFieldUpdateOperationsInput | string
+    toPlaceId?: NullableStringFieldUpdateOperationsInput | string | null
+    kind?: EnumShopConnectionKindFieldUpdateOperationsInput | $Enums.ShopConnectionKind
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type ConversationCreateManyMemberOneInput = {
@@ -122200,6 +126663,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopUncheckedUpdateWithoutOwnerInput = {
@@ -122250,6 +126715,8 @@ export namespace Prisma {
     privateContact?: ShopPrivateContactUncheckedUpdateOneWithoutShopNestedInput
     outboundClicks?: OutboundClickUncheckedUpdateManyWithoutShopNestedInput
     apiTokens?: ShopApiTokenUncheckedUpdateManyWithoutShopNestedInput
+    connectionsFrom?: ShopConnectionUncheckedUpdateManyWithoutFromShopNestedInput
+    connectionsTo?: ShopConnectionUncheckedUpdateManyWithoutToShopNestedInput
   }
 
   export type ShopUncheckedUpdateManyWithoutOwnerInput = {

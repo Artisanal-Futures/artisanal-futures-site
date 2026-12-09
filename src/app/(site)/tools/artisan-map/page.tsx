@@ -44,6 +44,7 @@ export default async function ArtisanMapPage({ searchParams }: PageProps) {
     api.category.getNavigationTree(),
     // Failures are swallowed by `prefetch`; the client then fetches for itself.
     searchInput ? api.shop.searchMapListings.prefetch(searchInput) : undefined,
+    api.mapConnection.getForMap.prefetch(),
   ]);
 
   return (

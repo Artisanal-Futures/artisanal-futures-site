@@ -72,6 +72,79 @@ function ParcelGlyph({ colors }: { colors: MapBrandColors }) {
   );
 }
 
+/** Outline of the place marker, as `createPlaceImage` draws it (30x36). */
+const PLACE_PATH =
+  "M8.5 3 H21.5 A3.5 3.5 0 0 1 25 6.5 V19.5 A3.5 3.5 0 0 1 21.5 23 H20 L15 32 L10 23 H8.5 A3.5 3.5 0 0 1 5 19.5 V6.5 A3.5 3.5 0 0 1 8.5 3 Z";
+
+/** A place: ink fill, or a dashed outline while it isn't open yet. */
+function PlaceGlyph({
+  colors,
+  upcoming = false,
+}: {
+  colors: MapBrandColors;
+  upcoming?: boolean;
+}) {
+  return (
+    <svg viewBox="0 0 30 36" className="h-[22px] w-[18px] shrink-0" aria-hidden>
+      {upcoming ? (
+        <>
+          <path
+            d={PLACE_PATH}
+            fill="none"
+            stroke={colors.ink}
+            strokeWidth={2.6}
+            strokeDasharray="5 3.5"
+            strokeOpacity={0.8}
+          />
+          <rect
+            x={11.8}
+            y={9.8}
+            width={6.4}
+            height={6.4}
+            rx={0.8}
+            fill={colors.ink}
+            fillOpacity={0.8}
+          />
+        </>
+      ) : (
+        <>
+          <path
+            d={PLACE_PATH}
+            fill={colors.ink}
+            stroke={colors.pinStroke}
+            strokeWidth={1.5}
+            strokeLinejoin="round"
+          />
+          <rect
+            x={11.8}
+            y={9.8}
+            width={6.4}
+            height={6.4}
+            rx={0.8}
+            fill={colors.pinStroke}
+          />
+        </>
+      )}
+    </svg>
+  );
+}
+
+/** A connection arc, drawn like the `artisan-connection-lines` layer. */
+function ArcGlyph({ color, width }: { color: string; width: number }) {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
+      <path
+        d="M3 17 Q12 5 21 17"
+        fill="none"
+        stroke={color}
+        strokeWidth={width}
+        strokeOpacity={0.8}
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 /** Fixed 24x24 box so every row's label lines up. */
 function Swatch({ children }: { children: ReactNode }) {
   return (
@@ -109,6 +182,10 @@ export function MapLegend({
   onlineView = "pins",
   showServiceAreas = false,
   showParcels = false,
+  showConnections = false,
+  showRecorded = false,
+  showPlaces = false,
+  showUpcomingPlaces = false,
   className,
 }: {
   colors: MapBrandColors;
@@ -120,6 +197,14 @@ export function MapLegend({
   showServiceAreas?: boolean;
   /** Adds the parcel row while online-only shops are on the map. */
   showParcels?: boolean;
+  /** Adds the connection rows while a selected shop's arcs are drawn. */
+  showConnections?: boolean;
+  /** Adds the recorded-connection row while one of those arcs is drawn. */
+  showRecorded?: boolean;
+  /** Adds the place row while places are on the map. */
+  showPlaces?: boolean;
+  /** Adds the "Opening soon" row while an upcoming place is on the map. */
+  showUpcomingPlaces?: boolean;
   className?: string;
 }) {
   const coverage = onlineView === "coverage";
@@ -249,6 +334,18 @@ export function MapLegend({
               </LegendRow>
             )}
 
+            {showPlaces && (
+              <LegendRow swatch={<PlaceGlyph colors={colors} />}>
+                Place (co-op, market, venue)
+              </LegendRow>
+            )}
+
+            {showUpcomingPlaces && (
+              <LegendRow swatch={<PlaceGlyph colors={colors} upcoming />}>
+                Opening soon
+              </LegendRow>
+            )}
+
             {showServiceAreas && (
               <LegendRow
                 swatch={
@@ -287,6 +384,38 @@ export function MapLegend({
             >
               Selected artisan
             </LegendRow>
+
+            {showConnections && (
+              <>
+                <LegendRow
+                  swatch={
+                    <span className="relative size-6">
+                      <span className="absolute inset-0 -translate-y-1">
+                        <ArcGlyph color={colors.ink} width={1.5} />
+                      </span>
+                      <span className="absolute inset-0 translate-y-1">
+                        <ArcGlyph color={colors.ink} width={4} />
+                      </span>
+                    </span>
+                  }
+                >
+                  Connection (thicker = more in common)
+                </LegendRow>
+                <LegendRow
+                  swatch={<ArcGlyph color={colors.accentActive} width={2.5} />}
+                >
+                  Can help each other (offer ↔ need)
+                </LegendRow>
+              </>
+            )}
+
+            {showRecorded && (
+              <LegendRow
+                swatch={<ArcGlyph color={colors.accent} width={3.5} />}
+              >
+                Recorded connection
+              </LegendRow>
+            )}
 
             <LegendRow
               swatch={

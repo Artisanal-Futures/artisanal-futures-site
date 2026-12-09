@@ -15,6 +15,15 @@ export function plainOrNull(raw: string | null | undefined, max: number) {
   return text && text !== IMPORT_PLACEHOLDER ? text : null;
 }
 
+/** A shop's "about" text: the bio, else the description, as plain text. */
+export function aboutText(
+  bio: string | null | undefined,
+  description: string | null | undefined,
+  max: number,
+): string | null {
+  return plainOrNull(bio, max) ?? plainOrNull(description, max);
+}
+
 /** Trimmed, de-duplicated (case-insensitively), blanks dropped. */
 export function uniqueStrings(...lists: string[][]): string[] {
   const seen = new Set<string>();

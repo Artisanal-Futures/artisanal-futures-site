@@ -30,12 +30,15 @@ export type MapUrlParam =
   | "needs"
   | "category"
   | "shop"
+  | "place"
   | "lng"
   | "lat"
   | "zoom"
   | "layer"
   | "online"
-  | "areas";
+  | "areas"
+  | "view"
+  | "links";
 
 /** `value` sets the param, `null` (or "") removes it. */
 export type MapUrlUpdates = Partial<Record<MapUrlParam, string | null>>;
@@ -62,6 +65,8 @@ export type MapUrlState = {
   category: string | null;
   /** Selected shop id. */
   shop: string | null;
+  /** Selected place id (`place=`); never set alongside `shop`, which wins. */
+  place: string | null;
   /** Camera from `lng`/`lat`/`zoom`; null unless all three are valid. */
   viewport: MapViewport | null;
   /** Detroit boundary overlay (`layer=council|neighborhoods|zip`). */
@@ -70,7 +75,13 @@ export type MapUrlState = {
   online: OnlineView;
   /** Service-area circles (`areas=1`). */
   areas: boolean;
+  /** Geographic map or collaboration-themes view (`view=themes`). */
+  view: MapView;
+  /** Weakest collaboration link drawn in the themes view (`links=1..4`). */
+  minLinkStrength: number;
 };
+
+export type MapView = "geo" | "themes";
 
 /** A map camera, in react-map-gl's `initialViewState` shape. */
 export type MapViewport = {
@@ -88,7 +99,7 @@ type SearchParamsLike = Pick<URLSearchParams, "get">;
 
 /**
  * The filter params "Clear filters" resets. The selection, the camera
- * (`lng`/`lat`/`zoom`) and the view params (`layer`, `online`, `areas`) are
+ * (`lng`/`lat`/`zoom`) and the view params (`layer`, `online`, `areas`, `view`, `links`) are
  * deliberately not filters and survive it. The legacy `visit` is cleared
  * along with `how`, which replaced it.
  */
@@ -103,6 +114,10 @@ export const FILTER_PARAMS = [
   "needs",
   "category",
 ] as const satisfies readonly MapUrlParam[];
+
+export const DEFAULT_MAP_VIEW: MapView = "geo";
+export const MIN_LINK_STRENGTH_RANGE = [1, 4] as const;
+export const DEFAULT_MIN_LINK_STRENGTH = 1;
 
 /** Valid camera ranges. Latitude stops where Web Mercator does. */
 const LNG_RANGE = [-180, 180] as const;
@@ -172,6 +187,33 @@ export function viewportUpdates({
   };
 }
 
+/** `view=themes`; anything else (or absent) is the geographic map. */
+export function parseMapView(raw: string | null | undefined): MapView {
+  return raw === "themes" ? "themes" : DEFAULT_MAP_VIEW;
+}
+
+/** `links=1..4` (whole numbers); anything else is the default. */
+export function parseMinLinkStrength(raw: string | null | undefined): number {
+  if (!raw || !/^\d+$/.test(raw.trim())) return DEFAULT_MIN_LINK_STRENGTH;
+  const value = Number(raw);
+  return value >= MIN_LINK_STRENGTH_RANGE[0] &&
+    value <= MIN_LINK_STRENGTH_RANGE[1]
+    ? value
+    : DEFAULT_MIN_LINK_STRENGTH;
+}
+
+/** Updates that write the view; the default removes the param. */
+export function viewUpdates(view: MapView): MapUrlUpdates {
+  return { view: view === DEFAULT_MAP_VIEW ? null : view };
+}
+
+/** Updates that write the minimum link strength; the default removes it. */
+export function minLinkStrengthUpdates(strength: number): MapUrlUpdates {
+  return {
+    links: strength === DEFAULT_MIN_LINK_STRENGTH ? null : String(strength),
+  };
+}
+
 /** Trimmed, or null when blank or too long for the search endpoint to accept. */
 function parseCategory(raw: string | null): string | null {
   const category = raw?.trim();
@@ -189,7 +231,8 @@ export function parseMapUrlState(
   sp: SearchParamsLike,
   sectorSlugs: readonly string[],
 ): MapUrlState {
-  const shop = sp.get("shop");
+  const shop = sp.get("shop")?.trim() ? sp.get("shop") : null;
+  const place = sp.get("place")?.trim() ? sp.get("place") : null;
   return {
     query: sp.get("q") ?? "",
     attributes: parseList(sp.get("attributes")),
@@ -199,11 +242,14 @@ export function parseMapUrlState(
     offers: parseCollabTags(sp.get("offers")),
     needs: parseCollabTags(sp.get("needs")),
     category: parseCategory(sp.get("category")),
-    shop: shop?.trim() ? shop : null,
+    shop,
+    place: shop ? null : place,
     viewport: parseViewport(sp),
     layer: parseBoundaryLayer(sp.get("layer")),
     online: parseOnlineView(sp.get("online")),
     areas: sp.get("areas") === "1",
+    view: parseMapView(sp.get("view")),
+    minLinkStrength: parseMinLinkStrength(sp.get("links")),
   };
 }
 
@@ -213,6 +259,15 @@ export function parseMapUrlState(
  */
 export function howUpdates(how: readonly HowToShop[]): MapUrlUpdates {
   return { how: serializeHow(how), visit: null };
+}
+
+/** Selecting a shop (or nothing) drops any selected place, and vice versa. */
+export function selectionUpdates(
+  selection: { shop: string | null } | { place: string | null },
+): MapUrlUpdates {
+  return "shop" in selection
+    ? { shop: selection.shop, place: null }
+    : { place: selection.place, shop: null };
 }
 
 /** Updates that remove every filter param (see `FILTER_PARAMS`). */

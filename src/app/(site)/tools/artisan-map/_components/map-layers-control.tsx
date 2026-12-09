@@ -26,7 +26,7 @@ import {
 const NONE = "none";
 
 /**
- * The map's "Layers" button (under Near me): pick one Detroit boundary
+ * The map's "Layers" button (under Near me and Fit): pick one Detroit boundary
  * overlay, or none, and turn shops' service areas on or off.
  */
 export function MapLayersControl({

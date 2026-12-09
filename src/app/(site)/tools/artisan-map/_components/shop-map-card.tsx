@@ -1,7 +1,8 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   Car,
@@ -22,6 +23,7 @@ import { toast } from "sonner";
 
 import type { MapShop } from "../_lib/types";
 import type { OpenMatchedItem } from "./matched-items";
+import type { CollaborationTag } from "~/lib/constants/collaboration-tags";
 import type { MapShopMatch } from "~/lib/search/map-listing-types";
 import { shopPath } from "~/lib/seo/paths";
 import { cn } from "~/lib/utils";
@@ -53,37 +55,129 @@ function blankToNull(value: string | null): string | null {
 /** Tags shown per side of a collaboration listing before "+N". */
 const COLLAB_TAG_LIMIT = 3;
 
+/** Toggles for the card's clickable chips; the explorer owns the state. */
+export type ShopMapCardChipFilters = {
+  attributes: readonly string[];
+  onToggleAttribute: (tag: string) => void;
+  offers: readonly CollaborationTag[];
+  onToggleOffer: (tag: CollaborationTag) => void;
+  needs: readonly CollaborationTag[];
+  onToggleNeed: (tag: CollaborationTag) => void;
+};
+
+const chipFocus =
+  "focus-visible:ring-ring/50 cursor-pointer outline-none focus-visible:ring-[3px]";
+
 /** "Can offer" / "Looking for" tags, capped, with the rest as "+N". */
-function CollabTags({ label, tags }: { label: string; tags: string[] }) {
+function CollabTags({
+  label,
+  tags,
+  active,
+  onToggle,
+  hint,
+}: {
+  label: string;
+  tags: CollaborationTag[];
+  /** Set with `onToggle` to make the tags filter buttons. */
+  active?: readonly CollaborationTag[];
+  onToggle?: (tag: CollaborationTag) => void;
+  hint?: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
   if (tags.length === 0) return null;
-  const shown = tags.slice(0, COLLAB_TAG_LIMIT);
+  const interactive = !!onToggle;
+  const shown = expanded ? tags : tags.slice(0, COLLAB_TAG_LIMIT);
   const more = tags.length - shown.length;
   return (
     <div className="flex flex-col gap-1">
       <p className="text-muted-foreground text-xs">{label}</p>
       <ul className="flex flex-wrap gap-1" aria-label={label}>
-        {shown.map((tag) => (
-          <li key={tag}>
-            <Badge
-              variant="outline"
-              className="rounded-full px-2 py-0 text-[11px] font-normal"
-            >
-              {tag}
-            </Badge>
-          </li>
-        ))}
+        {shown.map((tag) => {
+          const isActive = active?.includes(tag) ?? false;
+          const className = "rounded-full px-2 py-0 text-[11px] font-normal";
+          return (
+            <li key={tag}>
+              {interactive ? (
+                <Badge
+                  asChild
+                  variant={isActive ? "default" : "outline"}
+                  className={cn(className, chipFocus)}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={isActive}
+                    title={`${hint ?? "Show artisans with"} ${tag}`}
+                    onClick={() => onToggle(tag)}
+                  >
+                    {tag}
+                  </button>
+                </Badge>
+              ) : (
+                <Badge variant="outline" className={className}>
+                  {tag}
+                </Badge>
+              )}
+            </li>
+          );
+        })}
         {more > 0 && (
           <li>
-            <Badge
-              variant="outline"
-              className="text-muted-foreground rounded-full px-2 py-0 text-[11px] font-normal"
-            >
-              +{more} more
-            </Badge>
+            {interactive ? (
+              <Badge
+                asChild
+                variant="outline"
+                className={cn(
+                  "text-muted-foreground rounded-full px-2 py-0 text-[11px] font-normal",
+                  chipFocus,
+                )}
+              >
+                <button
+                  type="button"
+                  aria-expanded={false}
+                  onClick={() => setExpanded(true)}
+                >
+                  +{more} more
+                </button>
+              </Badge>
+            ) : (
+              <Badge
+                variant="outline"
+                className="text-muted-foreground rounded-full px-2 py-0 text-[11px] font-normal"
+              >
+                +{more} more
+              </Badge>
+            )}
           </li>
         )}
       </ul>
     </div>
+  );
+}
+
+function AttributeChip({
+  tag,
+  active,
+  onToggle,
+}: {
+  tag: string;
+  active: boolean;
+  onToggle: (tag: string) => void;
+}) {
+  return (
+    <Badge
+      asChild
+      variant={active ? "default" : "secondary"}
+      className={chipFocus}
+    >
+      <button
+        type="button"
+        aria-pressed={active}
+        title={`Show artisans that are ${tag}`}
+        onClick={() => onToggle(tag)}
+      >
+        {tag}
+      </button>
+    </Badge>
   );
 }
 
@@ -126,6 +220,10 @@ type ShopMapCardProps = {
   /** The category being browsed, when there is no text search. */
   browseCategory?: string | null;
   onOpenItem?: OpenMatchedItem;
+  /** Makes attribute and collaboration chips filter toggles. */
+  chipFilters?: ShopMapCardChipFilters;
+  /** Rendered after the collaboration section, before contact links. */
+  connections?: ReactNode;
   className?: string;
 };
 
@@ -136,6 +234,8 @@ export function ShopMapCard({
   match,
   browseCategory = null,
   onOpenItem,
+  chipFilters,
+  connections,
   className,
 }: ShopMapCardProps) {
   const website = normalizeWebsite(shop.website);
@@ -204,6 +304,12 @@ export function ShopMapCard({
 
       <SectorBadge sector={shop.sector} />
 
+      {shop.about && (
+        <p className="text-muted-foreground line-clamp-3 text-sm">
+          {shop.about}
+        </p>
+      )}
+
       {shop.precision === "exact" && shop.streetAddress ? (
         // Storefronts are public places, pinned at their street address.
         <p className="text-muted-foreground flex items-start gap-1.5 text-sm">
@@ -253,7 +359,15 @@ export function ShopMapCard({
         <ul className="flex flex-wrap gap-1.5" aria-label="Attributes">
           {shop.attributeTags.map((tag) => (
             <li key={tag}>
-              <Badge variant="secondary">{tag}</Badge>
+              {chipFilters ? (
+                <AttributeChip
+                  tag={tag}
+                  active={chipFilters.attributes.includes(tag)}
+                  onToggle={chipFilters.onToggleAttribute}
+                />
+              ) : (
+                <Badge variant="secondary">{tag}</Badge>
+              )}
             </li>
           ))}
         </ul>
@@ -289,10 +403,24 @@ export function ShopMapCard({
               </span>
             </Link>
           </div>
-          <CollabTags label="Can offer" tags={shop.collab.offerTags} />
-          <CollabTags label="Looking for" tags={shop.collab.needTags} />
+          <CollabTags
+            label="Can offer"
+            tags={shop.collab.offerTags}
+            active={chipFilters?.offers}
+            onToggle={chipFilters?.onToggleOffer}
+            hint="Show artisans that can offer"
+          />
+          <CollabTags
+            label="Looking for"
+            tags={shop.collab.needTags}
+            active={chipFilters?.needs}
+            onToggle={chipFilters?.onToggleNeed}
+            hint="Show artisans looking for"
+          />
         </section>
       )}
+
+      {connections}
 
       {(email ?? phone) && (
         <div className="flex flex-col gap-1.5 text-sm">

@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -14,13 +15,22 @@ import { useDebouncedCallback } from "use-debounce";
 import type { BoundaryLayerId } from "../_lib/boundaries";
 import type { LatLng } from "../_lib/map-stats";
 import type { HowToShop, OnlineView } from "../_lib/reach";
+import type { RelatedPeer } from "../_lib/related";
 import type { MapShop } from "../_lib/types";
-import type { MapUrlUpdates, MapViewport } from "../_lib/url-state";
+import type { MapUrlUpdates, MapView, MapViewport } from "../_lib/url-state";
+import type { ArtisanMapApi } from "./artisan-map";
 import type { MapCategoryTree } from "./category-filter";
 import type { MapListingTarget } from "./map-listing-dialog";
 import type { OpenMatchedItem } from "./matched-items";
-import type { ShopMapCardPager } from "./shop-map-card";
+import type { ShopPlaceRow } from "./shop-connections";
+import type { ShopMapCardChipFilters, ShopMapCardPager } from "./shop-map-card";
+import type { ThemesPhase } from "./themes-graph-lazy";
 import type { CollaborationTag } from "~/lib/constants/collaboration-tags";
+import type {
+  MapConnectionsPayload,
+  MapPlacePin,
+} from "~/lib/constants/shop-connections";
+import { api } from "~/trpc/react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -40,6 +50,7 @@ import {
   serializeCollabTags,
   toggleCollabTag,
 } from "../_lib/collab";
+import { shouldClearOnEscape } from "../_lib/escape";
 import {
   countActiveFilters,
   filterMapShops,
@@ -53,6 +64,13 @@ import {
 import { computeMapStats, distanceMiles } from "../_lib/map-stats";
 import { DEFAULT_ONLINE_VIEW, parseHow } from "../_lib/reach";
 import {
+  buildRelatedness,
+  categoryParentsFromTree,
+  placeKey,
+  placePeers,
+  visiblePeers,
+} from "../_lib/related";
+import {
   countSectors,
   nextSectors,
   parseSectors,
@@ -63,10 +81,14 @@ import {
   applyUrlUpdates,
   clearFilterUpdates,
   howUpdates,
+  minLinkStrengthUpdates,
   parseList,
   parseMapUrlState,
+  selectionUpdates,
   viewportUpdates,
+  viewUpdates,
 } from "../_lib/url-state";
+import { ArrangeByControl } from "./arrange-by-control";
 import { ArtisanMapLazy } from "./artisan-map-lazy";
 import { CategoryList } from "./category-filter";
 import { CollabFilterPanel } from "./collab-filter";
@@ -82,9 +104,13 @@ import {
   CoverageFocusChip,
   OnlineViewControl,
 } from "./online-view-control";
+import { PlaceMapCard } from "./place-map-card";
 import { SectorChips } from "./sector-chips";
+import { ShopConnections } from "./shop-connections";
 import { ShopMapCard } from "./shop-map-card";
+import { ThemesGraphLazy } from "./themes-graph-lazy";
 import { useListingSearch } from "./use-listing-search";
+import { usePrefersReducedMotion } from "./use-reduced-motion";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -97,6 +123,13 @@ const VIEWPORT_URL_DEBOUNCE_MS = 400;
 
 /** Map width the desktop online-only panel covers (300px card + its offset). */
 const ONLINE_PANEL_WIDTH = 310;
+
+/** Arcs drawn from the selected shop at most; its card lists the rest. */
+const MAX_MAP_CONNECTIONS = 12;
+
+const NO_PEERS: RelatedPeer[] = [];
+const NO_PLACE_IDS: string[] = [];
+const NO_CONNECTIONS: MapConnectionsPayload = { connections: [], places: [] };
 
 function subscribeDesktop(cb: () => void) {
   const mql = window.matchMedia(DESKTOP_QUERY);
@@ -127,6 +160,7 @@ export function ArtisanMapExplorer({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const isDesktop = useIsDesktop();
+  const reducedMotion = usePrefersReducedMotion();
 
   const allSectors = useMapSectors();
   const sectorSlugs = useMemo(
@@ -135,7 +169,8 @@ export function ArtisanMapExplorer({
   );
 
   const urlState = parseMapUrlState(searchParams, sectorSlugs);
-  const { query, collab, category, layer, online, areas } = urlState;
+  const { query, collab, category, layer, online, areas, minLinkStrength } =
+    urlState;
   // List params are re-parsed from their raw strings so their identity (and
   // the filtering below) only changes with them, not with `?shop=`.
   const howKey = urlState.how.join(",");
@@ -159,7 +194,13 @@ export function ArtisanMapExplorer({
   const [selectedId, setSelectedId] = useState<string | null>(
     () => urlState.shop,
   );
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(
+    () => urlState.place,
+  );
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [hoveredPlaceId, setHoveredPlaceId] = useState<string | null>(null);
+  /** A row in the card's connections list, highlighted on the map. */
+  const [hoveredPeerId, setHoveredPeerId] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -167,6 +208,17 @@ export function ArtisanMapExplorer({
   // Kept after closing so the dialog can animate out with its content.
   const [listing, setListing] = useState<MapListingTarget | null>(null);
   const [listingOpen, setListingOpen] = useState(false);
+  /**
+   * The themes graph, while it's on screen (null: the map). It outlives
+   * `?view=themes` by its exit animation, and the map stays suspended until
+   * then.
+   */
+  const [themesPhase, setThemesPhase] = useState<ThemesPhase | null>(() =>
+    urlState.view === "themes" ? "shown" : null,
+  );
+  const view: MapView =
+    themesPhase === "entering" || themesPhase === "shown" ? "themes" : "geo";
+  const mapApiRef = useRef<ArtisanMapApi | null>(null);
 
   /**
    * Rewrites the query string in place. `history.replaceState` is wired into
@@ -252,6 +304,36 @@ export function ArtisanMapExplorer({
   );
   const stats = useMemo(() => computeMapStats(filtered), [filtered]);
 
+  // Admin-recorded ties and places; until they load the map is as before.
+  const recordedQuery = api.mapConnection.getForMap.useQuery(undefined, {
+    retry: 1,
+    refetchOnWindowFocus: false,
+  });
+  const { connections: recorded, places } =
+    recordedQuery.data ?? NO_CONNECTIONS;
+  const placesById = useMemo(
+    () => new Map(places.map((place) => [place.id, place])),
+    [places],
+  );
+
+  // Over every shop, so filters only hide peers and never rescore them.
+  const relatedness = useMemo(
+    () =>
+      buildRelatedness(shops, {
+        categoryParents: categoryParentsFromTree(categoryTree),
+        recorded,
+      }),
+    [shops, categoryTree, recorded],
+  );
+  const shopsById = useMemo(
+    () => new Map(shops.map((shop) => [shop.id, shop])),
+    [shops],
+  );
+  const filteredIds = useMemo(
+    () => new Set(filtered.map((shop) => shop.id)),
+    [filtered],
+  );
+
   // Sidebar only: `filtered` stays name-sorted because the first shop in a
   // co-located group sets that pin's id and colour.
   const sidebarShops = useMemo(
@@ -308,13 +390,84 @@ export function ArtisanMapExplorer({
     }
   }, [search.settled, selectedId, selectedShop, updateUrl]);
 
+  // Places aren't filtered; one is only missing once the places have loaded.
+  const selectedPlace = selectedPlaceId
+    ? (placesById.get(selectedPlaceId) ?? null)
+    : null;
+  const placesSettled = recordedQuery.isSuccess || recordedQuery.isError;
+  useEffect(() => {
+    if (placesSettled && selectedPlaceId && !selectedPlace) {
+      setSelectedPlaceId(null);
+      updateUrl({ place: null });
+    }
+  }, [placesSettled, selectedPlaceId, selectedPlace, updateUrl]);
+
+  /** Selects a shop, or with null clears any selection, shop or place. */
   const selectShop = useCallback(
     (id: string | null) => {
       setSelectedId(id);
-      updateUrl({ shop: id });
+      setSelectedPlaceId(null);
+      // The hovered row belongs to the card being replaced.
+      setHoveredPeerId(null);
+      updateUrl(selectionUpdates({ shop: id }));
     },
     [updateUrl],
   );
+
+  const selectPlace = useCallback(
+    (id: string | null) => {
+      setSelectedPlaceId(id);
+      setSelectedId(null);
+      setHoveredPeerId(null);
+      setHoveredPlaceId(null);
+      updateUrl(selectionUpdates({ place: id }));
+    },
+    [updateUrl],
+  );
+
+  const focusPeers = useMemo(
+    () =>
+      selectedShop
+        ? visiblePeers(relatedness, selectedShop.id, filteredIds).peers.slice(
+            0,
+            MAX_MAP_CONNECTIONS,
+          )
+        : selectedPlace
+          ? placePeers(relatedness, selectedPlace.id, filteredIds).peers
+          : NO_PEERS,
+    [selectedShop, selectedPlace, relatedness, filteredIds],
+  );
+  const focusPlaceIds = useMemo(
+    () =>
+      selectedShop
+        ? (relatedness.placesByShop.get(selectedShop.id) ?? []).map(
+            (link) => link.place,
+          )
+        : NO_PLACE_IDS,
+    [selectedShop, relatedness],
+  );
+
+  const sidebarRef = useRef<HTMLElement>(null);
+
+  // Escape closes the selected shop's (or place's) card. Focus inside the
+  // card would be lost with it, so it moves to the shop's row in the list.
+  const hasSelection = !!selectedId || !!selectedPlaceId;
+  useEffect(() => {
+    if (!hasSelection) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!shouldClearOnEscape(e, document)) return;
+      const focused = document.activeElement;
+      const row = sidebarRef.current?.querySelector<HTMLElement>(
+        'button[aria-current="true"]',
+      );
+      selectShop(null);
+      requestAnimationFrame(() => {
+        if (focused && !focused.isConnected) row?.focus();
+      });
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [hasSelection, selectShop]);
 
   /** Pager props for a shop's card, or undefined when it has the pin to itself. */
   const pagerFor = (shop: MapShop): ShopMapCardPager | undefined => {
@@ -357,6 +510,55 @@ export function ArtisanMapExplorer({
     [updateUrl],
   );
 
+  const setView = useCallback(
+    (next: MapView) => {
+      if (next === "themes") {
+        setThemesPhase("entering");
+      } else {
+        // Frame results filtered meanwhile first, so nodes return to the
+        // pins as the map will show them.
+        mapApiRef.current?.fitToResults();
+        setThemesPhase((phase) => (phase ? "exiting" : null));
+      }
+      updateUrl(viewUpdates(next));
+    },
+    [updateUrl],
+  );
+
+  const handleThemesExited = useCallback(
+    () => setThemesPhase((phase) => (phase === "exiting" ? null : phase)),
+    [],
+  );
+
+  const setMinLinkStrength = useCallback(
+    (next: number) => updateUrl(minLinkStrengthUpdates(next)),
+    [updateUrl],
+  );
+
+  const handleMapApiChange = useCallback((api: ArtisanMapApi | null) => {
+    mapApiRef.current = api;
+  }, []);
+
+  /** Each drawn pin's screen position, where the graph's nodes start and end. */
+  const getGeoPositions = useCallback(() => {
+    const mapApi = mapApiRef.current;
+    if (!mapApi) return null;
+    const positions = new Map<string, { x: number; y: number }>();
+    for (const shop of filtered) {
+      if (shop.location && hasPin(shop)) {
+        positions.set(shop.id, mapApi.project(shop.location));
+      }
+    }
+    if (online !== "coverage") {
+      for (const place of places) {
+        if (place.location) {
+          positions.set(placeKey(place.id), mapApi.project(place.location));
+        }
+      }
+    }
+    return positions;
+  }, [filtered, hasPin, online, places]);
+
   const setAreas = useCallback(
     (on: boolean) => updateUrl({ areas: on ? "1" : null }),
     [updateUrl],
@@ -366,7 +568,8 @@ export function ArtisanMapExplorer({
   const showShipping = useCallback(
     (id: string) => {
       setSelectedId(id);
-      updateUrl({ online: "coverage", shop: id });
+      setSelectedPlaceId(null);
+      updateUrl({ online: "coverage", ...selectionUpdates({ shop: id }) });
     },
     [updateUrl],
   );
@@ -436,11 +639,68 @@ export function ArtisanMapExplorer({
     setListingOpen(true);
   }, []);
 
-  const matchProps = (shop: MapShop) => ({
-    match: matches?.get(shop.id),
-    browseCategory,
-    onOpenItem: openItem,
-  });
+  const chipFilters: ShopMapCardChipFilters = {
+    attributes,
+    onToggleAttribute: (tag) => toggleAttribute(tag, !attributes.includes(tag)),
+    offers,
+    onToggleOffer: (tag) => toggleOffer(tag, !offers.includes(tag)),
+    needs,
+    onToggleNeed: (tag) => toggleNeed(tag, !needs.includes(tag)),
+  };
+
+  /** One card for the popup, the sidebar row and the mobile sheet. */
+  const renderShopCard = (shop: MapShop, className?: string) => {
+    const { peers, hidden } = visiblePeers(relatedness, shop.id, filteredIds);
+    const shopPlaces = (relatedness.placesByShop.get(shop.id) ?? []).flatMap(
+      (link): ShopPlaceRow[] => {
+        const place = placesById.get(link.place);
+        return place ? [{ ...link, place }] : [];
+      },
+    );
+    return (
+      <ShopMapCard
+        shop={shop}
+        onClose={() => selectShop(null)}
+        pager={pagerFor(shop)}
+        match={matches?.get(shop.id)}
+        browseCategory={browseCategory}
+        onOpenItem={openItem}
+        chipFilters={chipFilters}
+        connections={
+          <ShopConnections
+            key={shop.id}
+            peers={peers}
+            hidden={hidden}
+            shopsById={shopsById}
+            onSelectShop={selectShop}
+            onHoverShop={setHoveredPeerId}
+            places={shopPlaces}
+            onSelectPlace={selectPlace}
+            onHoverPlace={setHoveredPlaceId}
+          />
+        }
+        className={className}
+      />
+    );
+  };
+
+  /** A place's card: the map popup, the docked themes card, the mobile sheet. */
+  const renderPlaceCard = (place: MapPlacePin, className?: string) => {
+    const { peers, hidden } = placePeers(relatedness, place.id, filteredIds);
+    return (
+      <PlaceMapCard
+        key={place.id}
+        place={place}
+        peers={peers}
+        hidden={hidden}
+        shopsById={shopsById}
+        onSelectShop={selectShop}
+        onHoverShop={setHoveredPeerId}
+        onClose={() => selectPlace(null)}
+        className={className}
+      />
+    );
+  };
 
   const categoryFilter = {
     tree: categoryTree,
@@ -490,6 +750,9 @@ export function ArtisanMapExplorer({
     onHoverShop: setHoveredId,
     hasPin,
   };
+  // The themes view docks the selected card on desktop, so the sidebar
+  // doesn't expand it inline as well.
+  const themesHasCard = useCallback(() => true, []);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -525,14 +788,17 @@ export function ArtisanMapExplorer({
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         {/* Desktop sidebar */}
         <aside
+          ref={sidebarRef}
           aria-label="Artisan list and filters"
           className="bg-background hidden w-[380px] shrink-0 flex-col border-r md:flex"
         >
           <MapSidebar
             {...sidebarProps}
             onSelectShop={selectShop}
+            hasPin={view === "themes" ? themesHasCard : hasPin}
             inlineCard
             toggleSelected
+            renderCard={(shop) => renderShopCard(shop)}
           />
         </aside>
 
@@ -594,74 +860,130 @@ export function ArtisanMapExplorer({
                 : 0
             }
             onServiceAreasChange={setAreas}
+            focusPeers={focusPeers}
+            highlightedPeerId={hoveredPeerId}
+            places={places}
+            selectedPlaceId={selectedPlace?.id ?? null}
+            hoveredPlaceId={hoveredPlaceId}
+            onSelectPlace={selectPlace}
+            onHoverPlace={setHoveredPlaceId}
+            focusPlaceIds={focusPlaceIds}
+            renderPlacePopup={(place) =>
+              renderPlaceCard(
+                place,
+                "max-h-[min(24rem,50dvh)] w-[300px] overflow-y-auto overscroll-contain",
+              )
+            }
+            onMapApiChange={handleMapApiChange}
+            suspended={themesPhase !== null}
             showPopup={isDesktop}
-            renderPopup={(shop) => (
-              <ShopMapCard
-                shop={shop}
-                onClose={() => selectShop(null)}
-                pager={pagerFor(shop)}
-                {...matchProps(shop)}
-                className="max-h-[min(24rem,50dvh)] w-[300px] overflow-y-auto overscroll-contain"
-              />
-            )}
+            renderPopup={(shop) =>
+              renderShopCard(
+                shop,
+                "max-h-[min(24rem,50dvh)] w-[300px] overflow-y-auto overscroll-contain",
+              )
+            }
           />
+
+          {themesPhase && (
+            <ThemesGraphLazy
+              shops={filtered}
+              relatedness={relatedness}
+              selectedShopId={selectedShop?.id ?? null}
+              hoveredShopId={hoveredId ?? hoveredPeerId}
+              onSelectShop={selectShop}
+              onHoverShop={setHoveredId}
+              places={places}
+              selectedPlaceId={selectedPlace?.id ?? null}
+              hoveredPlaceId={hoveredPlaceId}
+              onSelectPlace={selectPlace}
+              onHoverPlace={setHoveredPlaceId}
+              minStrength={minLinkStrength}
+              onMinStrengthChange={setMinLinkStrength}
+              getGeoPositions={getGeoPositions}
+              reducedMotion={reducedMotion}
+              phase={themesPhase}
+              onExited={handleThemesExited}
+              renderCard={
+                isDesktop ? (shop) => renderShopCard(shop) : undefined
+              }
+              renderPlaceCard={
+                isDesktop ? (place) => renderPlaceCard(place) : undefined
+              }
+            />
+          )}
 
           {/* Desktop: the online-only panel runs down the right edge, beside
               the map controls, clear of the legend at the bottom left. */}
-          {online === "panel" && onlineOnlyShops.length > 0 && isDesktop && (
-            <div className="pointer-events-none absolute inset-y-3 right-14 z-10 flex flex-col items-end">
-              <OnlineOnlyPanel
-                shops={onlineOnlyShops}
-                isDesktop
-                selectedShopId={selectedShop?.id ?? null}
-                onSelectShop={selectShop}
-                onShowShipping={showShipping}
-                className="pointer-events-auto max-h-[calc(100%-2rem)]"
-              />
-            </div>
-          )}
+          {view === "geo" &&
+            online === "panel" &&
+            onlineOnlyShops.length > 0 &&
+            isDesktop && (
+              <div className="pointer-events-none absolute inset-y-3 right-14 z-10 flex flex-col items-end">
+                <OnlineOnlyPanel
+                  shops={onlineOnlyShops}
+                  isDesktop
+                  selectedShopId={selectedShop?.id ?? null}
+                  onSelectShop={selectShop}
+                  onShowShipping={showShipping}
+                  className="pointer-events-auto max-h-[calc(100%-2rem)]"
+                />
+              </div>
+            )}
 
-          {/* Top-left: the online-only view switch (Phase 1 comparison) and
-              what that view adds. */}
+          {/* Top-left: map or connections, then the online-only view switch
+              (Phase 1 comparison) and what that view adds. The online
+              controls step aside in the connections view; their URL state
+              stays. */}
           <div className="pointer-events-none absolute inset-y-3 left-3 z-10 flex max-w-[calc(100%-4.5rem)] flex-col items-start gap-2">
-            <OnlineViewControl
-              value={online}
-              onChange={setOnline}
+            <ArrangeByControl
+              value={view}
+              onChange={setView}
               className="pointer-events-auto"
             />
-            {online === "panel" && onlineOnlyShops.length > 0 && !isDesktop && (
-              <OnlineOnlyPanel
-                shops={onlineOnlyShops}
-                isDesktop={isDesktop}
-                selectedShopId={selectedShop?.id ?? null}
-                onSelectShop={selectShop}
-                onShowShipping={showShipping}
+            {view === "geo" && (
+              <OnlineViewControl
+                value={online}
+                onChange={setOnline}
                 className="pointer-events-auto"
               />
             )}
-            {online === "coverage" && selectedShop && (
+            {view === "geo" &&
+              online === "panel" &&
+              onlineOnlyShops.length > 0 &&
+              !isDesktop && (
+                <OnlineOnlyPanel
+                  shops={onlineOnlyShops}
+                  isDesktop={isDesktop}
+                  selectedShopId={selectedShop?.id ?? null}
+                  onSelectShop={selectShop}
+                  onShowShipping={showShipping}
+                  className="pointer-events-auto"
+                />
+              )}
+            {view === "geo" && online === "coverage" && selectedShop && (
               <CoverageFocusChip
                 shop={selectedShop}
                 onShowAll={() => selectShop(null)}
                 className="pointer-events-auto"
               />
             )}
-            {online === "coverage" &&
+            {view === "geo" &&
+              online === "coverage" &&
               !selectedShop &&
               !filtered.some((s) => s.reach.shipsTo !== "NONE") && (
                 <CoverageEmptyNote className="pointer-events-auto" />
               )}
           </div>
 
-          {/* Mobile: selected shop bottom sheet */}
+          {/* Mobile: selected shop (or place) bottom sheet */}
           {selectedShop ? (
             <div className="absolute inset-x-3 bottom-3 z-20 max-h-[70%] overflow-y-auto rounded-xl md:hidden">
-              <ShopMapCard
-                shop={selectedShop}
-                onClose={() => selectShop(null)}
-                pager={pagerFor(selectedShop)}
-                {...matchProps(selectedShop)}
-              />
+              {renderShopCard(selectedShop)}
+            </div>
+          ) : selectedPlace ? (
+            <div className="absolute inset-x-3 bottom-3 z-20 max-h-[70%] overflow-y-auto rounded-xl md:hidden">
+              {renderPlaceCard(selectedPlace)}
             </div>
           ) : (
             <Button

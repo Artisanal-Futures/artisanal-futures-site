@@ -282,6 +282,8 @@ export type MapSidebarProps = CollabFilterProps & {
   hasPin?: (shop: MapShop) => boolean;
   /** Clicking the selected item again deselects it. */
   toggleSelected?: boolean;
+  /** Builds the expanded card; defaults to a plain `ShopMapCard`. */
+  renderCard?: (shop: MapShop) => ReactNode;
   className?: string;
 };
 
@@ -324,6 +326,7 @@ export function MapSidebar({
   inlineCard = false,
   hasPin = (shop) => shop.location !== null,
   toggleSelected = false,
+  renderCard,
   className,
 }: MapSidebarProps) {
   const allSectors = useMapSectors();
@@ -523,13 +526,17 @@ export function MapSidebar({
         </div>
         {expanded && (
           <div className="px-1 pt-1 pb-2">
-            <ShopMapCard
-              shop={shop}
-              onClose={() => onSelectShop(null)}
-              match={match}
-              browseCategory={browseCategory}
-              onOpenItem={onOpenItem}
-            />
+            {renderCard ? (
+              renderCard(shop)
+            ) : (
+              <ShopMapCard
+                shop={shop}
+                onClose={() => onSelectShop(null)}
+                match={match}
+                browseCategory={browseCategory}
+                onOpenItem={onOpenItem}
+              />
+            )}
           </div>
         )}
       </li>

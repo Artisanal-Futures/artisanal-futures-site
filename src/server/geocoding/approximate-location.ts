@@ -46,6 +46,8 @@ export type MapShopLocation = {
   website: string | null;
   email: string | null;
   phone: string | null;
+  /** Short plain-text bio (or description), for the shop card. */
+  about: string | null;
   attributeTags: string[];
   /** The shop's `ShopSector` slug, or "other" when it has none. */
   sector: string;
