@@ -201,6 +201,370 @@ exports.Prisma.CommentVoteScalarFieldEnum = {
   type: 'type'
 };
 
+exports.Prisma.GovernanceProcessScalarFieldEnum = {
+  id: 'id',
+  slug: 'slug',
+  title: 'title',
+  subtitle: 'subtitle',
+  description: 'description',
+  phase: 'phase',
+  phaseChangedAt: 'phaseChangedAt',
+  collectingStartsAt: 'collectingStartsAt',
+  collectingEndsAt: 'collectingEndsAt',
+  supportingStartsAt: 'supportingStartsAt',
+  supportingEndsAt: 'supportingEndsAt',
+  evaluatingStartsAt: 'evaluatingStartsAt',
+  evaluatingEndsAt: 'evaluatingEndsAt',
+  referencePrefix: 'referencePrefix',
+  proposalCounter: 'proposalCounter',
+  proposalBodyMaxChars: 'proposalBodyMaxChars',
+  proposalLimitPerUser: 'proposalLimitPerUser',
+  editWindowMinutes: 'editWindowMinutes',
+  supportLimitPerUser: 'supportLimitPerUser',
+  supportThreshold: 'supportThreshold',
+  canAccumulateBeyondThreshold: 'canAccumulateBeyondThreshold',
+  hideSupportCountsDuringSupporting: 'hideSupportCountsDuringSupporting',
+  endorsementsEnabled: 'endorsementsEnabled',
+  commentsEnabled: 'commentsEnabled',
+  amendmentsEnabled: 'amendmentsEnabled',
+  officialProposalsEnabled: 'officialProposalsEnabled',
+  amendmentsVisibility: 'amendmentsVisibility',
+  answersWithCosts: 'answersWithCosts',
+  ratificationEnabled: 'ratificationEnabled',
+  ratificationPassRule: 'ratificationPassRule',
+  ratificationQuorumPercent: 'ratificationQuorumPercent',
+  createdById: 'createdById',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.GovernanceCategoryScalarFieldEnum = {
+  id: 'id',
+  processId: 'processId',
+  name: 'name',
+  description: 'description',
+  position: 'position',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.GovernanceProposalScalarFieldEnum = {
+  id: 'id',
+  processId: 'processId',
+  number: 'number',
+  title: 'title',
+  body: 'body',
+  authorId: 'authorId',
+  isOfficial: 'isOfficial',
+  meetingId: 'meetingId',
+  categoryId: 'categoryId',
+  isEmendation: 'isEmendation',
+  publishedAt: 'publishedAt',
+  withdrawnAt: 'withdrawnAt',
+  hiddenAt: 'hiddenAt',
+  editedAt: 'editedAt',
+  version: 'version',
+  state: 'state',
+  answer: 'answer',
+  answerPublishedAt: 'answerPublishedAt',
+  answeredById: 'answeredById',
+  costCents: 'costCents',
+  costReport: 'costReport',
+  executionPeriod: 'executionPeriod',
+  draftState: 'draftState',
+  draftAnswer: 'draftAnswer',
+  draftCostCents: 'draftCostCents',
+  draftUpdatedAt: 'draftUpdatedAt',
+  draftUpdatedById: 'draftUpdatedById',
+  supportsCount: 'supportsCount',
+  endorsementsCount: 'endorsementsCount',
+  commentsCount: 'commentsCount',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.GovernanceProposalVersionScalarFieldEnum = {
+  id: 'id',
+  proposalId: 'proposalId',
+  number: 'number',
+  title: 'title',
+  body: 'body',
+  categoryId: 'categoryId',
+  source: 'source',
+  authorId: 'authorId',
+  actorId: 'actorId',
+  amendmentId: 'amendmentId',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.GovernanceProposalAttachmentScalarFieldEnum = {
+  id: 'id',
+  proposalId: 'proposalId',
+  key: 'key',
+  fileName: 'fileName',
+  contentType: 'contentType',
+  sizeBytes: 'sizeBytes',
+  kind: 'kind',
+  position: 'position',
+  uploadedById: 'uploadedById',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.GovernanceProposalSupportScalarFieldEnum = {
+  proposalId: 'proposalId',
+  userId: 'userId',
+  processId: 'processId',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.GovernanceProposalEndorsementScalarFieldEnum = {
+  proposalId: 'proposalId',
+  userId: 'userId',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.GovernanceAmendmentScalarFieldEnum = {
+  id: 'id',
+  amendableId: 'amendableId',
+  emendationId: 'emendationId',
+  amenderId: 'amenderId',
+  state: 'state',
+  reactedAt: 'reactedAt',
+  reactedById: 'reactedById',
+  promotedProposalId: 'promotedProposalId',
+  baseVersion: 'baseVersion',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.GovernanceValuatorAssignmentScalarFieldEnum = {
+  proposalId: 'proposalId',
+  userId: 'userId',
+  assignedById: 'assignedById',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.GovernanceEvaluationNoteScalarFieldEnum = {
+  id: 'id',
+  proposalId: 'proposalId',
+  authorId: 'authorId',
+  body: 'body',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.GovernanceImplementationScalarFieldEnum = {
+  id: 'id',
+  proposalId: 'proposalId',
+  status: 'status',
+  progress: 'progress',
+  startedAt: 'startedAt',
+  completedAt: 'completedAt',
+  createdById: 'createdById',
+  updatedById: 'updatedById',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.GovernanceImplementationUpdateScalarFieldEnum = {
+  id: 'id',
+  implementationId: 'implementationId',
+  body: 'body',
+  status: 'status',
+  progress: 'progress',
+  authorId: 'authorId',
+  editedAt: 'editedAt',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.GovernanceCommentScalarFieldEnum = {
+  id: 'id',
+  authorId: 'authorId',
+  proposalId: 'proposalId',
+  meetingId: 'meetingId',
+  parentId: 'parentId',
+  depth: 'depth',
+  body: 'body',
+  alignment: 'alignment',
+  upVotes: 'upVotes',
+  downVotes: 'downVotes',
+  editedAt: 'editedAt',
+  deletedAt: 'deletedAt',
+  hiddenAt: 'hiddenAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.GovernanceCommentVoteScalarFieldEnum = {
+  commentId: 'commentId',
+  userId: 'userId',
+  type: 'type',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.GovernanceCommentMentionScalarFieldEnum = {
+  commentId: 'commentId',
+  userId: 'userId',
+  handle: 'handle',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.GovernanceFollowScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  processId: 'processId',
+  proposalId: 'proposalId',
+  meetingId: 'meetingId',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.GovernanceMeetingScalarFieldEnum = {
+  id: 'id',
+  processId: 'processId',
+  title: 'title',
+  description: 'description',
+  type: 'type',
+  locationName: 'locationName',
+  address: 'address',
+  locationHints: 'locationHints',
+  onlineUrl: 'onlineUrl',
+  startsAt: 'startsAt',
+  endsAt: 'endsAt',
+  publishedAt: 'publishedAt',
+  hiddenAt: 'hiddenAt',
+  commentsEnabled: 'commentsEnabled',
+  registrationsEnabled: 'registrationsEnabled',
+  capacity: 'capacity',
+  registrationTerms: 'registrationTerms',
+  registrationsCount: 'registrationsCount',
+  closedAt: 'closedAt',
+  minutes: 'minutes',
+  attendeesCount: 'attendeesCount',
+  contributingOrganizations: 'contributingOrganizations',
+  commentsCount: 'commentsCount',
+  createdById: 'createdById',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.GovernanceMeetingRegistrationScalarFieldEnum = {
+  id: 'id',
+  meetingId: 'meetingId',
+  userId: 'userId',
+  code: 'code',
+  termsAcceptedAt: 'termsAcceptedAt',
+  reminderSentAt: 'reminderSentAt',
+  checkedInAt: 'checkedInAt',
+  checkedInById: 'checkedInById',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.GovernanceModerationScalarFieldEnum = {
+  id: 'id',
+  proposalId: 'proposalId',
+  commentId: 'commentId',
+  meetingId: 'meetingId',
+  reportsCount: 'reportsCount',
+  hiddenAt: 'hiddenAt',
+  hiddenById: 'hiddenById',
+  unhiddenAt: 'unhiddenAt',
+  dismissedAt: 'dismissedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.GovernanceReportScalarFieldEnum = {
+  id: 'id',
+  moderationId: 'moderationId',
+  reporterId: 'reporterId',
+  reason: 'reason',
+  details: 'details',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.GovernanceRatificationScalarFieldEnum = {
+  id: 'id',
+  proposalId: 'proposalId',
+  processId: 'processId',
+  proposalVersion: 'proposalVersion',
+  status: 'status',
+  passRule: 'passRule',
+  quorumPercent: 'quorumPercent',
+  opensAt: 'opensAt',
+  closesAt: 'closesAt',
+  closedAt: 'closedAt',
+  closedById: 'closedById',
+  cancelledAt: 'cancelledAt',
+  cancelledById: 'cancelledById',
+  cancelReason: 'cancelReason',
+  openedById: 'openedById',
+  eligibleCount: 'eligibleCount',
+  votedCount: 'votedCount',
+  yesCount: 'yesCount',
+  noCount: 'noCount',
+  abstainCount: 'abstainCount',
+  outcome: 'outcome',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.GovernanceRatificationVoterScalarFieldEnum = {
+  ratificationId: 'ratificationId',
+  userId: 'userId',
+  votedAt: 'votedAt'
+};
+
+exports.Prisma.GovernanceBallotScalarFieldEnum = {
+  id: 'id',
+  ratificationId: 'ratificationId',
+  choice: 'choice'
+};
+
+exports.Prisma.GovernanceUserBlockScalarFieldEnum = {
+  userId: 'userId',
+  blockedById: 'blockedById',
+  reason: 'reason',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.GovernanceNotificationScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  kind: 'kind',
+  actorId: 'actorId',
+  data: 'data',
+  url: 'url',
+  processId: 'processId',
+  proposalId: 'proposalId',
+  meetingId: 'meetingId',
+  readAt: 'readAt',
+  emailStatus: 'emailStatus',
+  emailAttempts: 'emailAttempts',
+  emailedAt: 'emailedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.GovernanceNotificationSettingsScalarFieldEnum = {
+  userId: 'userId',
+  emailEnabled: 'emailEnabled',
+  emailComments: 'emailComments',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.GovernanceActionLogScalarFieldEnum = {
+  id: 'id',
+  actorId: 'actorId',
+  actorRole: 'actorRole',
+  action: 'action',
+  targetType: 'targetType',
+  targetId: 'targetId',
+  processId: 'processId',
+  data: 'data',
+  createdAt: 'createdAt'
+};
+
 exports.Prisma.PlatformInviteScalarFieldEnum = {
   id: 'id',
   createdAt: 'createdAt',
@@ -1039,6 +1403,124 @@ exports.VoteType = exports.$Enums.VoteType = {
   DOWN: 'DOWN'
 };
 
+exports.GovernancePhase = exports.$Enums.GovernancePhase = {
+  DRAFT: 'DRAFT',
+  COLLECTING: 'COLLECTING',
+  SUPPORTING: 'SUPPORTING',
+  EVALUATING: 'EVALUATING',
+  CLOSED: 'CLOSED'
+};
+
+exports.GovernanceAmendmentsVisibility = exports.$Enums.GovernanceAmendmentsVisibility = {
+  ALL: 'ALL',
+  PARTICIPANTS: 'PARTICIPANTS'
+};
+
+exports.GovernancePassRule = exports.$Enums.GovernancePassRule = {
+  MAJORITY_OF_CAST: 'MAJORITY_OF_CAST',
+  TWO_THIRDS_OF_CAST: 'TWO_THIRDS_OF_CAST'
+};
+
+exports.GovernanceProposalState = exports.$Enums.GovernanceProposalState = {
+  NOT_ANSWERED: 'NOT_ANSWERED',
+  EVALUATING: 'EVALUATING',
+  ACCEPTED: 'ACCEPTED',
+  REJECTED: 'REJECTED'
+};
+
+exports.GovernanceProposalVersionSource = exports.$Enums.GovernanceProposalVersionSource = {
+  PUBLISHED: 'PUBLISHED',
+  EDITED: 'EDITED',
+  AMENDMENT_ACCEPTED: 'AMENDMENT_ACCEPTED',
+  BASELINE: 'BASELINE'
+};
+
+exports.GovernanceAttachmentKind = exports.$Enums.GovernanceAttachmentKind = {
+  IMAGE: 'IMAGE',
+  PDF: 'PDF'
+};
+
+exports.GovernanceAmendmentState = exports.$Enums.GovernanceAmendmentState = {
+  DRAFT: 'DRAFT',
+  EVALUATING: 'EVALUATING',
+  ACCEPTED: 'ACCEPTED',
+  REJECTED: 'REJECTED',
+  WITHDRAWN: 'WITHDRAWN'
+};
+
+exports.GovernanceImplementationStatus = exports.$Enums.GovernanceImplementationStatus = {
+  NOT_STARTED: 'NOT_STARTED',
+  IN_PROGRESS: 'IN_PROGRESS',
+  PAUSED: 'PAUSED',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED'
+};
+
+exports.GovernanceCommentAlignment = exports.$Enums.GovernanceCommentAlignment = {
+  NEUTRAL: 'NEUTRAL',
+  IN_FAVOR: 'IN_FAVOR',
+  AGAINST: 'AGAINST'
+};
+
+exports.GovernanceMeetingType = exports.$Enums.GovernanceMeetingType = {
+  IN_PERSON: 'IN_PERSON',
+  ONLINE: 'ONLINE',
+  HYBRID: 'HYBRID'
+};
+
+exports.GovernanceReportReason = exports.$Enums.GovernanceReportReason = {
+  SPAM: 'SPAM',
+  OFFENSIVE: 'OFFENSIVE',
+  DOES_NOT_BELONG: 'DOES_NOT_BELONG'
+};
+
+exports.GovernanceRatificationStatus = exports.$Enums.GovernanceRatificationStatus = {
+  OPEN: 'OPEN',
+  CLOSED: 'CLOSED',
+  CANCELLED: 'CANCELLED'
+};
+
+exports.GovernanceRatificationOutcome = exports.$Enums.GovernanceRatificationOutcome = {
+  PASSED: 'PASSED',
+  FAILED_QUORUM: 'FAILED_QUORUM',
+  FAILED_VOTE: 'FAILED_VOTE'
+};
+
+exports.GovernanceBallotChoice = exports.$Enums.GovernanceBallotChoice = {
+  YES: 'YES',
+  NO: 'NO',
+  ABSTAIN: 'ABSTAIN'
+};
+
+exports.GovernanceNotificationKind = exports.$Enums.GovernanceNotificationKind = {
+  PROPOSAL_PUBLISHED_IN_PROCESS: 'PROPOSAL_PUBLISHED_IN_PROCESS',
+  PROPOSAL_STATE_CHANGED: 'PROPOSAL_STATE_CHANGED',
+  PROPOSAL_ENDORSED: 'PROPOSAL_ENDORSED',
+  COMMENT_CREATED: 'COMMENT_CREATED',
+  COMMENT_REPLY: 'COMMENT_REPLY',
+  AMENDMENT_CREATED: 'AMENDMENT_CREATED',
+  AMENDMENT_ACCEPTED: 'AMENDMENT_ACCEPTED',
+  AMENDMENT_REJECTED: 'AMENDMENT_REJECTED',
+  MEETING_REGISTRATION_CONFIRMED: 'MEETING_REGISTRATION_CONFIRMED',
+  MEETING_REMINDER: 'MEETING_REMINDER',
+  MEETING_CLOSED: 'MEETING_CLOSED',
+  PROCESS_PHASE_CHANGED: 'PROCESS_PHASE_CHANGED',
+  CONTENT_HIDDEN: 'CONTENT_HIDDEN',
+  VALUATOR_ASSIGNED: 'VALUATOR_ASSIGNED',
+  COMMENT_MENTION: 'COMMENT_MENTION',
+  IMPLEMENTATION_UPDATED: 'IMPLEMENTATION_UPDATED',
+  RATIFICATION_OPENED: 'RATIFICATION_OPENED',
+  RATIFICATION_CLOSED: 'RATIFICATION_CLOSED'
+};
+
+exports.GovernanceEmailStatus = exports.$Enums.GovernanceEmailStatus = {
+  PENDING: 'PENDING',
+  SENDING: 'SENDING',
+  SENT: 'SENT',
+  FAILED: 'FAILED',
+  SKIPPED: 'SKIPPED'
+};
+
 exports.Role = exports.$Enums.Role = {
   USER: 'USER',
   ADMIN: 'ADMIN',
@@ -1243,6 +1725,33 @@ exports.Prisma.ModelName = {
   ForumComment: 'ForumComment',
   Vote: 'Vote',
   CommentVote: 'CommentVote',
+  GovernanceProcess: 'GovernanceProcess',
+  GovernanceCategory: 'GovernanceCategory',
+  GovernanceProposal: 'GovernanceProposal',
+  GovernanceProposalVersion: 'GovernanceProposalVersion',
+  GovernanceProposalAttachment: 'GovernanceProposalAttachment',
+  GovernanceProposalSupport: 'GovernanceProposalSupport',
+  GovernanceProposalEndorsement: 'GovernanceProposalEndorsement',
+  GovernanceAmendment: 'GovernanceAmendment',
+  GovernanceValuatorAssignment: 'GovernanceValuatorAssignment',
+  GovernanceEvaluationNote: 'GovernanceEvaluationNote',
+  GovernanceImplementation: 'GovernanceImplementation',
+  GovernanceImplementationUpdate: 'GovernanceImplementationUpdate',
+  GovernanceComment: 'GovernanceComment',
+  GovernanceCommentVote: 'GovernanceCommentVote',
+  GovernanceCommentMention: 'GovernanceCommentMention',
+  GovernanceFollow: 'GovernanceFollow',
+  GovernanceMeeting: 'GovernanceMeeting',
+  GovernanceMeetingRegistration: 'GovernanceMeetingRegistration',
+  GovernanceModeration: 'GovernanceModeration',
+  GovernanceReport: 'GovernanceReport',
+  GovernanceRatification: 'GovernanceRatification',
+  GovernanceRatificationVoter: 'GovernanceRatificationVoter',
+  GovernanceBallot: 'GovernanceBallot',
+  GovernanceUserBlock: 'GovernanceUserBlock',
+  GovernanceNotification: 'GovernanceNotification',
+  GovernanceNotificationSettings: 'GovernanceNotificationSettings',
+  GovernanceActionLog: 'GovernanceActionLog',
   PlatformInvite: 'PlatformInvite',
   ShopConnection: 'ShopConnection',
   MapPlace: 'MapPlace',

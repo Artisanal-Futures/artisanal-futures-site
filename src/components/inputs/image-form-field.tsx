@@ -78,7 +78,7 @@ export const ImageFormField = <CurrentForm extends FieldValues>({
                   }
                 }}
                 onKeyDown={onKeyDown}
-                id={inputId}
+                {...(inputId ? { id: inputId } : {})}
               />
               {!preview && currentImageUrl && (
                 <div className="relative mt-2 aspect-square h-full w-full">

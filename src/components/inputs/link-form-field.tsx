@@ -59,7 +59,7 @@ export const LinkFormField = <CurrentForm extends FieldValues>({
                   field.onChange(e.target.value);
                 }}
                 onKeyDown={onKeyDown}
-                id={inputId}
+                {...(inputId ? { id: inputId } : {})}
                 className="rounded-l-none"
               />
             </div>

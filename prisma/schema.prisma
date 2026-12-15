@@ -80,6 +80,23 @@ model User {
   votes             Vote[]
   websiteProvision  WebsiteProvision[]
   Depot             Depot[]            @relation("DepotToUser")
+
+  governanceProposals            GovernanceProposal[]            @relation("GovernanceProposalAuthor")
+  governanceSupports             GovernanceProposalSupport[]
+  governanceEndorsements         GovernanceProposalEndorsement[]
+  governanceAmendments           GovernanceAmendment[]           @relation("GovernanceAmender")
+  governanceValuatorAssignments  GovernanceValuatorAssignment[]  @relation("GovernanceValuator")
+  governanceEvaluationNotes      GovernanceEvaluationNote[]      @relation("GovernanceEvaluationNoteAuthor")
+  governanceComments             GovernanceComment[]             @relation("GovernanceCommentAuthor")
+  governanceCommentVotes         GovernanceCommentVote[]
+  governanceFollows              GovernanceFollow[]
+  governanceMeetingRegistrations GovernanceMeetingRegistration[]
+  governanceReports              GovernanceReport[]
+  governanceNotifications        GovernanceNotification[]        @relation("GovernanceNotificationRecipient")
+  governanceNotificationsActed   GovernanceNotification[]        @relation("GovernanceNotificationActor")
+  governanceNotificationSettings GovernanceNotificationSettings?
+  governanceBlock                GovernanceUserBlock?            @relation("GovernanceUserBlock")
+  governanceMentions             GovernanceCommentMention[]      @relation("GovernanceCommentMention")
 }
 
 model Verification {

@@ -6,27 +6,36 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   IconAddressBook,
+  IconBallpen,
+  IconBuildingBank,
   IconCalendar,
   IconCategory,
   IconCode,
   IconDashboard,
   IconDatabase,
   IconFileSpreadsheet,
+  IconFileText,
+  IconFlag,
   IconFolder,
   IconGlobe,
   IconHeartHandshake,
   IconHelp,
+  IconHistory,
+  IconListDetails,
   IconMapPin,
   IconMessageCircle,
   IconNotebook,
   IconPackage,
+  IconProgressCheck,
   IconRecycle,
   IconRefresh,
   IconSeo,
   IconShoppingCart,
   IconSparkles,
+  IconUserCheck,
   IconUserPlus,
   IconUsers,
+  IconUserX,
 } from "@tabler/icons-react";
 
 import type { Session } from "~/server/better-auth/config";
@@ -46,8 +55,105 @@ import { NavMain } from "~/app/admin/_components/nav-main";
 import { NavSecondary } from "~/app/admin/_components/nav-secondary";
 import { NavUser } from "~/app/admin/_components/nav-user";
 
-const getNavData = (session: Session | null, pendingSyncCount = 0) => {
+type NavItem = {
+  title: string;
+  url: string;
+  icon: React.ComponentType<any>;
+  badge?: number;
+};
+
+const getGovernanceNav = (
+  session: Session | null,
+  moderationPendingCount = 0,
+): NavItem[] => {
+  const role = session?.user.role;
+  if (role !== "ADMIN" && role !== "MANAGER") return [];
+  return [
+    {
+      title: "Governance",
+      url: "/admin/governance",
+      icon: IconBuildingBank,
+    },
+    ...(role === "ADMIN"
+      ? [
+          {
+            title: "Processes",
+            url: "/admin/governance/processes",
+            icon: IconListDetails,
+          },
+        ]
+      : []),
+    {
+      title: "Proposals",
+      url: "/admin/governance/proposals",
+      icon: IconFileText,
+    },
+    ...(role === "ADMIN"
+      ? [
+          {
+            title: "Meetings",
+            url: "/admin/governance/meetings",
+            icon: IconCalendar,
+          },
+        ]
+      : []),
+    {
+      title: "Check-in",
+      url: "/admin/governance/check-in",
+      icon: IconUserCheck,
+    },
+    {
+      title: "Implementation",
+      url: "/admin/governance/implementation",
+      icon: IconProgressCheck,
+    },
+    {
+      title: "Member votes",
+      url: "/admin/governance/ratifications",
+      icon: IconBallpen,
+    },
+    {
+      title: "Moderation",
+      url: "/admin/governance/moderation",
+      icon: IconFlag,
+      badge: moderationPendingCount,
+    },
+    {
+      title: "Blocked members",
+      url: "/admin/governance/members",
+      icon: IconUserX,
+    },
+    {
+      title: "Activity",
+      url: "/admin/governance/activity",
+      icon: IconHistory,
+    },
+  ];
+};
+
+const getNavData = (
+  session: Session | null,
+  pendingSyncCount = 0,
+  moderationPendingCount = 0,
+) => {
   const isAdmin = session?.user.role === "ADMIN";
+  const navGovernance = getGovernanceNav(session, moderationPendingCount);
+
+  // Managers only work on governance; every other admin page rejects them.
+  if (session?.user.role === "MANAGER") {
+    return {
+      navMain: [] as NavItem[],
+      navGovernance,
+      navPlatformAdmin: [] as NavItem[],
+      navSecondary: [
+        {
+          title: "Get Help",
+          url: env.NEXT_PUBLIC_HELP_DOCS_URL ?? "#!",
+          icon: IconHelp,
+        },
+      ],
+    };
+  }
 
   const navMain: {
     title: string;
@@ -194,6 +300,7 @@ const getNavData = (session: Session | null, pendingSyncCount = 0) => {
 
   return {
     navMain,
+    navGovernance,
     navPlatformAdmin,
     navSecondary: [
       {
@@ -226,7 +333,17 @@ export function AppSidebar({
       staleTime: 60 * 1000,
     },
   );
-  const navData = getNavData(session ?? null, pendingSyncCount ?? 0);
+  const { data: moderationPendingCount } =
+    api.governance.moderation.pendingCount.useQuery(undefined, {
+      enabled: role === "ADMIN" || role === "MANAGER",
+      refetchInterval: 5 * 60 * 1000,
+      staleTime: 60 * 1000,
+    });
+  const navData = getNavData(
+    session ?? null,
+    pendingSyncCount ?? 0,
+    moderationPendingCount ?? 0,
+  );
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>
@@ -256,7 +373,10 @@ export function AppSidebar({
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={navData.navMain} />
+        {navData.navMain.length > 0 && <NavMain items={navData.navMain} />}
+        {navData.navGovernance.length > 0 && (
+          <NavMain items={navData.navGovernance} />
+        )}
         {navData.navPlatformAdmin.length > 0 && (
           <NavMain items={navData.navPlatformAdmin} />
         )}

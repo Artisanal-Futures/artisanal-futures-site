@@ -33,6 +33,12 @@ export const SiteFooter = () => {
             >
               Tools
             </Link>
+            <Link
+              href="/governance"
+              className="text-muted-foreground/80 hover:text-foreground text-sm"
+            >
+              Governance
+            </Link>
           </div>
           <div className="flex-start flex flex-col gap-2">
             <h5 className="pb-2 text-lg font-semibold">The Collective</h5>

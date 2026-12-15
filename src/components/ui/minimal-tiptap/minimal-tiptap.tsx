@@ -119,7 +119,9 @@ export const MainMinimalTiptapEditor = ({
       as="div"
       name="editor"
       className={cn(
-        "border-input min-data-[orientation=vertical]:h-72 flex h-auto w-full flex-col rounded-md border shadow-xs",
+        // min-w-0: without it the toolbar's full width stretches grid and
+        // flex parents instead of scrolling inside the editor.
+        "border-input min-data-[orientation=vertical]:h-72 flex h-auto w-full min-w-0 flex-col rounded-md border shadow-xs",
         "focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px]",
         className,
       )}

@@ -112,6 +112,11 @@ export function DeleteUserDialog({
               {isLoading ? "…" : plural(commentCount, "comment")} will remain
               visible, reassigned to &ldquo;Deleted User&rdquo;
             </li>
+            <li>
+              Their published governance proposals, amendments and comments stay
+              visible under &ldquo;Deleted User&rdquo;. Unpublished drafts,
+              supports, endorsements and meeting registrations are removed.
+            </li>
           </ul>
 
           <p className="text-destructive font-medium">This cannot be undone.</p>

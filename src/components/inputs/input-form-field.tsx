@@ -105,7 +105,7 @@ export const InputFormField = <CurrentForm extends FieldValues>({
                   field.onBlur();
                   onBlur?.(e);
                 }}
-                id={inputId}
+                {...(inputId ? { id: inputId } : {})}
                 required={required}
                 autoFocus={autoFocus}
               />

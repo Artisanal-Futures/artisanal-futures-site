@@ -65,31 +65,29 @@ export const TextareaFormField = <CurrentForm extends FieldValues>({
             </span>
           )}
           <FormControl>
-            <div className="space-y-2">
-              <Textarea
-                disabled={disabled}
-                className={textareaClassName}
-                maxLength={maxLength}
-                placeholder={placeholder ?? ""}
-                defaultValue={defaultValue}
-                {...field}
-                ref={(el) => {
-                  field.ref(el);
-                  if (textareaRef) {
-                    (
-                      textareaRef as React.MutableRefObject<HTMLTextAreaElement | null>
-                    ).current = el;
-                  }
-                }}
-                onBlur={(e) => {
-                  field.onBlur();
-                  onBlur?.(e);
-                }}
-                onFocus={onFocus}
-                rows={rows}
-                required={required}
-              />
-            </div>
+            <Textarea
+              disabled={disabled}
+              className={textareaClassName}
+              maxLength={maxLength}
+              placeholder={placeholder ?? ""}
+              defaultValue={defaultValue}
+              {...field}
+              ref={(el) => {
+                field.ref(el);
+                if (textareaRef) {
+                  (
+                    textareaRef as React.MutableRefObject<HTMLTextAreaElement | null>
+                  ).current = el;
+                }
+              }}
+              onBlur={(e) => {
+                field.onBlur();
+                onBlur?.(e);
+              }}
+              onFocus={onFocus}
+              rows={rows}
+              required={required}
+            />
           </FormControl>
           {description && <FormDescription>{description}</FormDescription>}
           <FormMessage />
