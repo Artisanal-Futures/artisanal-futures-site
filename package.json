@@ -6,6 +6,7 @@
   "scripts": {
     "test": "jest",
     "test:csv": "node --import tsx --test src/lib/csv-import/*.test.ts",
+    "test:governance": "node --import tsx --test src/lib/governance/*.test.ts src/lib/governance/*/*.test.ts",
     "build": "next build",
     "db:gen": "prisma generate --schema ./prisma",
     "db:pull": "prisma db pull --schema ./prisma",

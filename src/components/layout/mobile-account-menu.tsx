@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  Bell,
   ChevronsUpDown,
   LayoutDashboard,
   LogOut,
@@ -17,6 +18,8 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 
+import { useUnreadNotificationCount } from "./notification-bell";
+
 type Props = {
   user: {
     name?: string | null;
@@ -29,6 +32,7 @@ type Props = {
 };
 
 export function MobileAccountMenu({ user, onNavigate }: Props) {
+  const { data: unread = 0 } = useUnreadNotificationCount(true);
   const initials =
     user.name
       ?.split(" ")
@@ -78,6 +82,17 @@ export function MobileAccountMenu({ user, onNavigate }: Props) {
           <Link href="/profile">
             <UserRound className="size-4" />
             Profile
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild onClick={onNavigate}>
+          <Link href="/governance/notifications">
+            <Bell className="size-4" />
+            Notifications
+            {unread > 0 && (
+              <span className="text-muted-foreground ml-auto text-xs">
+                {unread} unread
+              </span>
+            )}
           </Link>
         </DropdownMenuItem>
         {user.role === "ADMIN" && (

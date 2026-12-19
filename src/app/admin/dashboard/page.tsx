@@ -1,4 +1,5 @@
 import type { Role } from "generated/prisma";
+import { redirect } from "next/navigation";
 
 import { getSession } from "~/server/better-auth/server";
 import { api } from "~/trpc/server";
@@ -11,10 +12,9 @@ export const metadata = {
 };
 
 export default async function AdminPage() {
-  const [session, shops] = await Promise.all([
-    getSession(),
-    api.shop.getAll(),
-  ]);
+  const session = await getSession();
+  if (session?.user?.role === "MANAGER") redirect("/admin/governance");
+  const shops = await api.shop.getAll();
   const artisanShop = shops.find((shop) => shop.ownerId === session?.user?.id);
 
   return (

@@ -8,6 +8,7 @@ import { csvImportRouter } from "./routers/csv-import";
 import { eventRouter } from "./routers/event";
 import { forumRouter } from "./routers/forum";
 import { forumSubredditRouter } from "./routers/forum-subreddit";
+import { governanceRouter } from "./routers/governance";
 import { inviteRouter } from "./routers/invite";
 import { mapConnectionRouter } from "./routers/map-connection";
 import { migrationRouter } from "./routers/migration";
@@ -57,6 +58,7 @@ export const appRouter = createTRPCRouter({
   csvImport: csvImportRouter,
   siteSettings: siteSettingsRouter,
   pageSeo: pageSeoRouter,
+  governance: governanceRouter,
 });
 
 // export type definition of API

@@ -29,6 +29,7 @@ import { ModeToggle } from "~/components/common/mode-toggle";
 import { HamburgerIcon } from "~/components/hamburger-icon";
 
 import { MobileAccountMenu } from "./mobile-account-menu";
+import { NotificationBell } from "./notification-bell";
 
 const navLinks = [
   { href: "/shops", label: "Shops", icon: Store },
@@ -47,6 +48,9 @@ export const SiteNavbar = () => {
   const { data: sessionData, isPending } = authClient.useSession();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  const sessionLoading = isPending || !hydrated;
 
   const user = sessionData?.user;
   const isDark = theme === "dark";
@@ -149,7 +153,7 @@ export const SiteNavbar = () => {
                   }
                   className={cn(
                     navigationMenuTriggerStyle(),
-                    "text-sm transition-colors hover:text-foreground",
+                    "hover:text-foreground text-sm transition-colors",
                     isActiveLink(pathname, route.href)
                       ? "text-foreground"
                       : "text-muted-foreground",
@@ -177,10 +181,13 @@ export const SiteNavbar = () => {
               </span>
               <span>Donate</span>
             </Link>
-            {isPending ? (
+            {sessionLoading ? (
               <div className="bg-muted h-8 w-8 animate-pulse rounded-full" />
             ) : user ? (
-              userMenu
+              <div className="flex items-center gap-2">
+                <NotificationBell />
+                {userMenu}
+              </div>
             ) : (
               authActions
             )}
@@ -283,7 +290,7 @@ export const SiteNavbar = () => {
             </Link>
           </Button>
 
-          {isPending ? (
+          {sessionLoading ? (
             <div className="bg-muted h-[60px] w-full animate-pulse rounded-xl" />
           ) : user ? (
             <MobileAccountMenu

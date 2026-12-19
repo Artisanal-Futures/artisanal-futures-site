@@ -1,0 +1,725 @@
+// Governance: Decidim-style participatory processes, proposals, meetings,
+// comments, moderation and notifications. Every model and enum is prefixed
+// `Governance` to avoid clashing with product-sync proposals and the UPCY
+// Notification model.
+//
+// Audit columns (answeredById, hiddenById, reactedById, assignedById,
+// createdById, draftUpdatedById) are plain ids, not relations, so they never
+// block account deletion.
+// The same holds for blockedById, uploadedById, checkedInById, updatedById,
+// the author/actor ids on version, implementation-update and action-log rows,
+// and the ratification openedById/closedById/cancelledById and voter userId.
+
+enum GovernancePhase {
+  DRAFT
+  COLLECTING
+  SUPPORTING
+  EVALUATING
+  CLOSED
+}
+
+enum GovernanceProposalState {
+  NOT_ANSWERED
+  EVALUATING
+  ACCEPTED
+  REJECTED
+}
+
+enum GovernanceAmendmentState {
+  DRAFT
+  EVALUATING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum GovernanceAmendmentsVisibility {
+  ALL
+  PARTICIPANTS
+}
+
+enum GovernanceCommentAlignment {
+  NEUTRAL
+  IN_FAVOR
+  AGAINST
+}
+
+enum GovernanceMeetingType {
+  IN_PERSON
+  ONLINE
+  HYBRID
+}
+
+enum GovernanceReportReason {
+  SPAM
+  OFFENSIVE
+  DOES_NOT_BELONG
+}
+
+enum GovernanceEmailStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum GovernanceNotificationKind {
+  PROPOSAL_PUBLISHED_IN_PROCESS
+  PROPOSAL_STATE_CHANGED
+  PROPOSAL_ENDORSED
+  COMMENT_CREATED
+  COMMENT_REPLY
+  AMENDMENT_CREATED
+  AMENDMENT_ACCEPTED
+  AMENDMENT_REJECTED
+  MEETING_REGISTRATION_CONFIRMED
+  MEETING_REMINDER
+  MEETING_CLOSED
+  PROCESS_PHASE_CHANGED
+  CONTENT_HIDDEN
+  VALUATOR_ASSIGNED
+  COMMENT_MENTION
+  IMPLEMENTATION_UPDATED
+  RATIFICATION_OPENED
+  RATIFICATION_CLOSED
+}
+
+enum GovernanceProposalVersionSource {
+  PUBLISHED
+  EDITED
+  AMENDMENT_ACCEPTED
+  BASELINE
+}
+
+enum GovernanceImplementationStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum GovernanceAttachmentKind {
+  IMAGE
+  PDF
+}
+
+enum GovernanceRatificationStatus {
+  OPEN
+  CLOSED
+  CANCELLED
+}
+
+enum GovernanceRatificationOutcome {
+  PASSED
+  FAILED_QUORUM
+  FAILED_VOTE
+}
+
+enum GovernanceBallotChoice {
+  YES
+  NO
+  ABSTAIN
+}
+
+enum GovernancePassRule {
+  // yes > no among yes + no ballots
+  MAJORITY_OF_CAST
+  // yes >= two thirds of yes + no ballots
+  TWO_THIRDS_OF_CAST
+}
+
+model GovernanceProcess {
+  id                                String                         @id @default(cuid())
+  slug                              String                         @unique
+  title                             String
+  subtitle                          String?
+  description                       Json?
+  phase                             GovernancePhase                @default(DRAFT)
+  phaseChangedAt                    DateTime?
+  // Display-only phase dates; the admin advances phases manually.
+  collectingStartsAt                DateTime?
+  collectingEndsAt                  DateTime?
+  supportingStartsAt                DateTime?
+  supportingEndsAt                  DateTime?
+  evaluatingStartsAt                DateTime?
+  evaluatingEndsAt                  DateTime?
+  referencePrefix                   String
+  proposalCounter                   Int                            @default(0)
+  proposalBodyMaxChars              Int                            @default(1000)
+  proposalLimitPerUser              Int?
+  // Null means authors can edit without a time limit.
+  editWindowMinutes                 Int?                           @default(15)
+  supportLimitPerUser               Int?
+  supportThreshold                  Int?
+  canAccumulateBeyondThreshold      Boolean                        @default(true)
+  hideSupportCountsDuringSupporting Boolean                        @default(false)
+  endorsementsEnabled               Boolean                        @default(true)
+  commentsEnabled                   Boolean                        @default(true)
+  amendmentsEnabled                 Boolean                        @default(true)
+  officialProposalsEnabled          Boolean                        @default(true)
+  amendmentsVisibility              GovernanceAmendmentsVisibility @default(ALL)
+  answersWithCosts                  Boolean                        @default(false)
+  // Binding member vote on accepted proposals; staff open each vote.
+  ratificationEnabled               Boolean                        @default(false)
+  ratificationPassRule              GovernancePassRule             @default(MAJORITY_OF_CAST)
+  // Share of eligible members who must cast any ballot (abstain counts).
+  ratificationQuorumPercent         Int                            @default(50)
+  createdById                       String?
+  createdAt                         DateTime                       @default(now())
+  updatedAt                         DateTime                       @updatedAt
+  categories                        GovernanceCategory[]
+  proposals                         GovernanceProposal[]
+  meetings                          GovernanceMeeting[]
+  follows                           GovernanceFollow[]
+  notifications                     GovernanceNotification[]
+  ratifications                     GovernanceRatification[]
+
+  @@index([phase])
+}
+
+model GovernanceCategory {
+  id          String               @id @default(cuid())
+  processId   String
+  name        String
+  description String?
+  position    Int                  @default(0)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  process     GovernanceProcess    @relation(fields: [processId], references: [id], onDelete: Cascade)
+  proposals   GovernanceProposal[]
+
+  @@unique([processId, name])
+}
+
+model GovernanceProposal {
+  id                String                         @id @default(cuid())
+  processId         String
+  // Sequential reference number, assigned on publish.
+  number            Int?
+  title             String
+  // Plain text (Decidim default); paragraphs split on blank lines.
+  body              String
+  authorId          String
+  isOfficial        Boolean                        @default(false)
+  // Set when the proposal was born in a meeting.
+  meetingId         String?
+  categoryId        String?
+  isEmendation      Boolean                        @default(false)
+  publishedAt       DateTime?
+  withdrawnAt       DateTime?
+  hiddenAt          DateTime?
+  editedAt          DateTime?
+  // 0 = published before versioning; 1 = first published text.
+  version           Int                            @default(0)
+  // Published answer
+  state             GovernanceProposalState        @default(NOT_ANSWERED)
+  answer            String?
+  answerPublishedAt DateTime?
+  answeredById      String?
+  costCents         Int?
+  costReport        String?
+  executionPeriod   String?
+  // Staff draft answer (valuation), not public
+  draftState        GovernanceProposalState?
+  draftAnswer       String?
+  draftCostCents    Int?
+  draftUpdatedAt    DateTime?
+  draftUpdatedById  String?
+  // Denormalized counters, updated in the same transaction as the change
+  supportsCount     Int                            @default(0)
+  endorsementsCount Int                            @default(0)
+  commentsCount     Int                            @default(0)
+  createdAt         DateTime                       @default(now())
+  updatedAt         DateTime                       @updatedAt
+  process           GovernanceProcess              @relation(fields: [processId], references: [id], onDelete: Restrict)
+  author            User                           @relation("GovernanceProposalAuthor", fields: [authorId], references: [id])
+  meeting           GovernanceMeeting?             @relation("MeetingBornProposals", fields: [meetingId], references: [id], onDelete: SetNull)
+  category          GovernanceCategory?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  linkedMeetings    GovernanceMeeting[]            @relation("MeetingLinkedProposals")
+  supports          GovernanceProposalSupport[]
+  endorsements      GovernanceProposalEndorsement[]
+  amendments        GovernanceAmendment[]          @relation("Amendable")
+  emendationOf      GovernanceAmendment?           @relation("Emendation")
+  promotedFrom      GovernanceAmendment?           @relation("PromotedFrom")
+  valuators         GovernanceValuatorAssignment[]
+  evaluationNotes   GovernanceEvaluationNote[]
+  comments          GovernanceComment[]
+  follows           GovernanceFollow[]
+  moderation        GovernanceModeration?
+  notifications     GovernanceNotification[]
+  versions          GovernanceProposalVersion[]
+  attachments       GovernanceProposalAttachment[]
+  implementation    GovernanceImplementation?
+  ratifications     GovernanceRatification[]
+
+  @@unique([processId, number])
+  @@index([processId, publishedAt])
+  @@index([processId, state])
+  @@index([processId, supportsCount])
+  @@index([processId, endorsementsCount])
+  @@index([processId, commentsCount])
+  @@index([authorId])
+  @@index([meetingId])
+}
+
+// Snapshot of a proposal's text each time it changes.
+model GovernanceProposalVersion {
+  id          String                          @id @default(cuid())
+  proposalId  String
+  number      Int
+  title       String
+  body        String
+  // Plain id; categories can be deleted.
+  categoryId  String?
+  source      GovernanceProposalVersionSource
+  // Who wrote the text (the amender for accepted amendments).
+  authorId    String?
+  // Who committed the version.
+  actorId     String?
+  amendmentId String?
+  createdAt   DateTime                        @default(now())
+  proposal    GovernanceProposal              @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+
+  @@unique([proposalId, number])
+}
+
+model GovernanceProposalAttachment {
+  id           String                   @id @default(cuid())
+  proposalId   String
+  // Object storage key: governance/proposals/{proposalId}/{uuid}.{ext}
+  key          String                   @unique
+  // Sanitized; display only.
+  fileName     String
+  contentType  String
+  sizeBytes    Int
+  kind         GovernanceAttachmentKind
+  position     Int                      @default(0)
+  uploadedById String
+  createdAt    DateTime                 @default(now())
+  proposal     GovernanceProposal       @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+
+  @@index([proposalId, position])
+}
+
+model GovernanceProposalSupport {
+  proposalId String
+  userId     String
+  // Copied from the proposal so per-process support counts are cheap.
+  processId  String
+  createdAt  DateTime           @default(now())
+  proposal   GovernanceProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([proposalId, userId])
+  @@index([userId, processId])
+}
+
+model GovernanceProposalEndorsement {
+  proposalId String
+  userId     String
+  createdAt  DateTime           @default(now())
+  proposal   GovernanceProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([proposalId, userId])
+  @@index([userId])
+}
+
+model GovernanceAmendment {
+  id                 String                   @id @default(cuid())
+  amendableId        String
+  emendationId       String                   @unique
+  amenderId          String
+  state              GovernanceAmendmentState @default(DRAFT)
+  reactedAt          DateTime?
+  reactedById        String?
+  promotedProposalId String?                  @unique
+  // Amendable's version the amendment was written against.
+  baseVersion        Int?
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+  amendable          GovernanceProposal       @relation("Amendable", fields: [amendableId], references: [id], onDelete: Cascade)
+  emendation         GovernanceProposal       @relation("Emendation", fields: [emendationId], references: [id], onDelete: Cascade)
+  promotedProposal   GovernanceProposal?      @relation("PromotedFrom", fields: [promotedProposalId], references: [id], onDelete: SetNull)
+  amender            User                     @relation("GovernanceAmender", fields: [amenderId], references: [id])
+
+  @@index([amendableId, state])
+  @@index([amenderId])
+}
+
+model GovernanceValuatorAssignment {
+  proposalId   String
+  userId       String
+  assignedById String
+  createdAt    DateTime           @default(now())
+  proposal     GovernanceProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  user         User               @relation("GovernanceValuator", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([proposalId, userId])
+  @@index([userId])
+}
+
+model GovernanceEvaluationNote {
+  id         String             @id @default(cuid())
+  proposalId String
+  authorId   String
+  body       String
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+  proposal   GovernanceProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  author     User               @relation("GovernanceEvaluationNoteAuthor", fields: [authorId], references: [id])
+
+  @@index([proposalId, createdAt])
+}
+
+// Accountability: tracks how an accepted proposal is being carried out.
+model GovernanceImplementation {
+  id          String                           @id @default(cuid())
+  proposalId  String                           @unique
+  status      GovernanceImplementationStatus   @default(NOT_STARTED)
+  // 0-100
+  progress    Int                              @default(0)
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdById String
+  updatedById String?
+  createdAt   DateTime                         @default(now())
+  updatedAt   DateTime                         @updatedAt
+  proposal    GovernanceProposal               @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  updates     GovernanceImplementationUpdate[]
+
+  @@index([status])
+}
+
+model GovernanceImplementationUpdate {
+  id               String                         @id @default(cuid())
+  implementationId String
+  // Plain text
+  body             String
+  // Status and progress snapshot at the time of the update.
+  status           GovernanceImplementationStatus
+  progress         Int
+  authorId         String
+  editedAt         DateTime?
+  createdAt        DateTime                       @default(now())
+  implementation   GovernanceImplementation       @relation(fields: [implementationId], references: [id], onDelete: Cascade)
+
+  @@index([implementationId, createdAt])
+}
+
+model GovernanceComment {
+  id         String                     @id @default(cuid())
+  authorId   String
+  // Exactly one target is set; enforced in application code.
+  proposalId String?
+  meetingId  String?
+  parentId   String?
+  depth      Int                        @default(0)
+  body       String
+  alignment  GovernanceCommentAlignment @default(NEUTRAL)
+  upVotes    Int                        @default(0)
+  downVotes  Int                        @default(0)
+  editedAt   DateTime?
+  deletedAt  DateTime?
+  hiddenAt   DateTime?
+  createdAt  DateTime                   @default(now())
+  updatedAt  DateTime                   @updatedAt
+  author     User                       @relation("GovernanceCommentAuthor", fields: [authorId], references: [id])
+  proposal   GovernanceProposal?        @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  meeting    GovernanceMeeting?         @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  parent     GovernanceComment?         @relation("CommentReplies", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  replies    GovernanceComment[]        @relation("CommentReplies")
+  votes      GovernanceCommentVote[]
+  moderation GovernanceModeration?
+  mentions   GovernanceCommentMention[]
+
+  @@index([proposalId, createdAt])
+  @@index([meetingId, createdAt])
+  @@index([parentId])
+  @@index([authorId])
+}
+
+model GovernanceCommentVote {
+  commentId String
+  userId    String
+  type      VoteType
+  createdAt DateTime          @default(now())
+  comment   GovernanceComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@index([userId])
+}
+
+model GovernanceCommentMention {
+  commentId String
+  userId    String
+  // Lowercase handle as typed.
+  handle    String
+  createdAt DateTime          @default(now())
+  comment   GovernanceComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User              @relation("GovernanceCommentMention", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@index([userId])
+}
+
+model GovernanceFollow {
+  id         String              @id @default(cuid())
+  userId     String
+  // Exactly one target is set; enforced in application code.
+  processId  String?
+  proposalId String?
+  meetingId  String?
+  createdAt  DateTime            @default(now())
+  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  process    GovernanceProcess?  @relation(fields: [processId], references: [id], onDelete: Cascade)
+  proposal   GovernanceProposal? @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  meeting    GovernanceMeeting?  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, processId])
+  @@unique([userId, proposalId])
+  @@unique([userId, meetingId])
+  @@index([processId])
+  @@index([proposalId])
+  @@index([meetingId])
+}
+
+model GovernanceMeeting {
+  id                        String                          @id @default(cuid())
+  processId                 String?
+  title                     String
+  description               Json?
+  type                      GovernanceMeetingType
+  locationName              String?
+  address                   String?
+  locationHints             String?
+  onlineUrl                 String?
+  startsAt                  DateTime
+  endsAt                    DateTime
+  publishedAt               DateTime?
+  hiddenAt                  DateTime?
+  commentsEnabled           Boolean                         @default(true)
+  registrationsEnabled      Boolean                         @default(false)
+  capacity                  Int?
+  registrationTerms         String?
+  registrationsCount        Int                             @default(0)
+  // Closing report
+  closedAt                  DateTime?
+  minutes                   Json?
+  attendeesCount            Int?
+  contributingOrganizations String?
+  commentsCount             Int                             @default(0)
+  createdById               String
+  createdAt                 DateTime                        @default(now())
+  updatedAt                 DateTime                        @updatedAt
+  process                   GovernanceProcess?              @relation(fields: [processId], references: [id], onDelete: SetNull)
+  bornProposals             GovernanceProposal[]            @relation("MeetingBornProposals")
+  linkedProposals           GovernanceProposal[]            @relation("MeetingLinkedProposals")
+  registrations             GovernanceMeetingRegistration[]
+  comments                  GovernanceComment[]
+  follows                   GovernanceFollow[]
+  moderation                GovernanceModeration?
+  notifications             GovernanceNotification[]
+
+  @@index([publishedAt, startsAt])
+  @@index([processId])
+}
+
+model GovernanceMeetingRegistration {
+  id              String            @id @default(cuid())
+  meetingId       String
+  userId          String
+  code            String
+  termsAcceptedAt DateTime?
+  reminderSentAt  DateTime?
+  checkedInAt     DateTime?
+  checkedInById   String?
+  createdAt       DateTime          @default(now())
+  meeting         GovernanceMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([meetingId, userId])
+  @@unique([meetingId, code])
+  @@index([userId])
+  @@index([meetingId, checkedInAt])
+}
+
+model GovernanceModeration {
+  id           String              @id @default(cuid())
+  // Exactly one target is set; enforced in application code.
+  proposalId   String?             @unique
+  commentId    String?             @unique
+  meetingId    String?             @unique
+  reportsCount Int                 @default(0)
+  hiddenAt     DateTime?
+  // Null with hiddenAt set means it was auto-hidden by the report threshold.
+  hiddenById   String?
+  unhiddenAt   DateTime?
+  dismissedAt  DateTime?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  proposal     GovernanceProposal? @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  comment      GovernanceComment?  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  meeting      GovernanceMeeting?  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  reports      GovernanceReport[]
+
+  @@index([hiddenAt])
+  @@index([dismissedAt])
+}
+
+model GovernanceReport {
+  id           String                 @id @default(cuid())
+  moderationId String
+  reporterId   String
+  reason       GovernanceReportReason
+  details      String?
+  createdAt    DateTime               @default(now())
+  moderation   GovernanceModeration   @relation(fields: [moderationId], references: [id], onDelete: Cascade)
+  reporter     User                   @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([moderationId, reporterId])
+  @@index([reporterId])
+}
+
+// Binding member vote on an accepted proposal. A proposal can have several
+// (a failed vote can be re-run); the server allows one OPEN at a time.
+model GovernanceRatification {
+  id              String                         @id @default(cuid())
+  proposalId      String
+  processId       String
+  // GovernanceProposalVersion.number of the text being voted on.
+  proposalVersion Int
+  status          GovernanceRatificationStatus   @default(OPEN)
+  // Rule snapshots, so later process edits don't change a running vote.
+  passRule        GovernancePassRule
+  quorumPercent   Int
+  opensAt         DateTime                       @default(now())
+  closesAt        DateTime
+  closedAt        DateTime?
+  // Null when the cron closed it.
+  closedById      String?
+  cancelledAt     DateTime?
+  cancelledById   String?
+  // Shown publicly on a cancelled vote.
+  cancelReason    String?
+  openedById      String
+  // Voter-list size when the vote opened.
+  eligibleCount   Int
+  // Turnout, public while open. Choice tallies stay null until close.
+  votedCount      Int                            @default(0)
+  yesCount        Int?
+  noCount         Int?
+  abstainCount    Int?
+  outcome         GovernanceRatificationOutcome?
+  createdAt       DateTime                       @default(now())
+  updatedAt       DateTime                       @updatedAt
+  proposal        GovernanceProposal             @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  process         GovernanceProcess              @relation(fields: [processId], references: [id], onDelete: Cascade)
+  voters          GovernanceRatificationVoter[]
+  ballots         GovernanceBallot[]
+
+  @@index([proposalId, createdAt])
+  @@index([processId, status])
+  @@index([status, closesAt])
+}
+
+// Eligibility snapshot taken when the vote opens. votedAt records THAT a
+// member voted, never how. userId is a plain id (audit convention).
+model GovernanceRatificationVoter {
+  ratificationId String
+  userId         String
+  votedAt        DateTime?
+  ratification   GovernanceRatification @relation(fields: [ratificationId], references: [id], onDelete: Cascade)
+
+  @@id([ratificationId, userId])
+  @@index([userId])
+}
+
+// Secret ballot: no voter id, no timestamp, and a random (not time-ordered)
+// id, so the app can't join a ballot back to a voter. Someone with direct
+// database access could still try to match physical row order against
+// GovernanceRatificationVoter.votedAt.
+model GovernanceBallot {
+  id             String                 @id @default(uuid())
+  ratificationId String
+  choice         GovernanceBallotChoice
+  ratification   GovernanceRatification @relation(fields: [ratificationId], references: [id], onDelete: Cascade)
+
+  @@index([ratificationId, choice])
+}
+
+// Governance-only block. Unblocking deletes the row; history lives in
+// GovernanceActionLog.
+model GovernanceUserBlock {
+  userId      String   @id
+  blockedById String
+  // Staff-only note.
+  reason      String?
+  createdAt   DateTime @default(now())
+  user        User     @relation("GovernanceUserBlock", fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model GovernanceNotification {
+  id            String                     @id @default(cuid())
+  userId        String
+  kind          GovernanceNotificationKind
+  actorId       String?
+  data          Json
+  // Relative path the notification links to.
+  url           String
+  processId     String?
+  proposalId    String?
+  meetingId     String?
+  readAt        DateTime?
+  emailStatus   GovernanceEmailStatus      @default(SKIPPED)
+  emailAttempts Int                        @default(0)
+  emailedAt     DateTime?
+  createdAt     DateTime                   @default(now())
+  updatedAt     DateTime                   @updatedAt
+  user          User                       @relation("GovernanceNotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor         User?                      @relation("GovernanceNotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  process       GovernanceProcess?         @relation(fields: [processId], references: [id], onDelete: Cascade)
+  proposal      GovernanceProposal?        @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  meeting       GovernanceMeeting?         @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@index([emailStatus, createdAt])
+  @@index([actorId])
+}
+
+model GovernanceNotificationSettings {
+  userId        String   @id
+  emailEnabled  Boolean  @default(true)
+  emailComments Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Append-only audit trail. No relations, so rows outlive their targets and
+// actors.
+model GovernanceActionLog {
+  id         String   @id @default(cuid())
+  // Null = system (e.g. auto-hide).
+  actorId    String?
+  // Role snapshot at the time of the action.
+  actorRole  String?
+  // A GovernanceAction from src/lib/governance/activity-log.ts; kept as String
+  // so new actions need no db push.
+  action     String
+  targetType String
+  targetId   String
+  processId  String?
+  data       Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([targetType, targetId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([processId, createdAt])
+}

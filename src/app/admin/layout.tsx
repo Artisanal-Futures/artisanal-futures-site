@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { env } from "~/env";
@@ -28,13 +29,18 @@ export default async function AdminPanelLayout(props: Props) {
     );
   }
 
-  if (session?.user?.role !== "ADMIN" && session?.user?.role !== "ARTISAN") {
+  const role = session?.user?.role;
+  if (role !== "ADMIN" && role !== "ARTISAN" && role !== "MANAGER") {
     redirect(`/unauthorized`);
   }
+
+  // The sidebar saves its open state in this cookie when it is toggled.
+  const sidebarOpen = (await cookies()).get("sidebar_state")?.value !== "false";
 
   return (
     <HydrateClient>
       <SidebarProvider
+        defaultOpen={sidebarOpen}
         style={
           {
             "--sidebar-width": "calc(var(--spacing) * 72)",
@@ -43,7 +49,9 @@ export default async function AdminPanelLayout(props: Props) {
         }
       >
         <AppSidebar variant="inset" session={session} />
-        <SidebarInset className="min-w-0 overflow-x-hidden">
+        {/* clip, not hidden: hidden makes this a scroll container, which
+            stops the sticky form toolbars from sticking. */}
+        <SidebarInset className="min-w-0 overflow-x-clip">
           <div className="min-w-0 flex-1">{props.children}</div>
         </SidebarInset>
       </SidebarProvider>

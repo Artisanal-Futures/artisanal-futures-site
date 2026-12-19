@@ -1,7 +1,7 @@
+import type { Role } from "generated/prisma";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import type { Role } from "generated/prisma";
 import { updateAccountSchema } from "~/lib/validators/account";
 import {
   adminArtisanProcedure,
@@ -10,14 +10,11 @@ import {
   protectedProcedure,
 } from "~/server/api/trpc";
 import { auth } from "~/server/better-auth";
-
-/**
- * Sentinel account that inherits the forum content (posts + comments) of
- * deleted users so threads stay readable. Looked up / created by this exact
- * email — never hand it out to a real person.
- */
-const DELETED_USER_EMAIL = "deleted-user@artisanalfutures.org";
-const DELETED_USER_NAME = "Deleted User";
+import { reassignGovernanceContent } from "~/server/governance/user-cleanup";
+import {
+  DELETED_USER_EMAIL,
+  DELETED_USER_NAME,
+} from "~/server/lib/deleted-user";
 
 const roleEnum = z.enum([
   "USER",
@@ -229,9 +226,7 @@ export const userRouter = createTRPCRouter({
   getAll: adminArtisanProcedure.query(async ({ ctx }) => {
     return ctx.db.user.findMany({
       where:
-        ctx.session.user.role === "ADMIN"
-          ? {}
-          : { id: ctx.session.user.id },
+        ctx.session.user.role === "ADMIN" ? {} : { id: ctx.session.user.id },
     });
   }),
 
@@ -270,7 +265,9 @@ export const userRouter = createTRPCRouter({
       }
 
       if (target.role === "ADMIN") {
-        const adminCount = await ctx.db.user.count({ where: { role: "ADMIN" } });
+        const adminCount = await ctx.db.user.count({
+          where: { role: "ADMIN" },
+        });
         if (adminCount <= 1) {
           throw new TRPCError({
             code: "BAD_REQUEST",
@@ -326,6 +323,15 @@ export const userRouter = createTRPCRouter({
           where: { userId },
         });
 
+        // b2. Governance: authored content goes to the sentinel, the user's
+        // own supports, votes, registrations and reports are removed and the
+        // stored counters recalculated.
+        const governance = await reassignGovernanceContent(
+          tx,
+          userId,
+          sentinelId,
+        );
+
         // c. Events of the user's shops (RESTRICT on Shop).
         const events =
           shopIds.length > 0
@@ -362,6 +368,7 @@ export const userRouter = createTRPCRouter({
           notificationsDeleted: notifications.count,
           upcycleResultsDeleted: upcycleResults.count,
           trainingDataSetsDeleted: trainingDataSets.count,
+          governance,
         };
       });
 
@@ -370,10 +377,17 @@ export const userRouter = createTRPCRouter({
         summary.postsReassigned > 0 || summary.commentsReassigned > 0
           ? ` ${summary.postsReassigned} post(s) and ${summary.commentsReassigned} comment(s) were reassigned to '${DELETED_USER_NAME}'.`
           : "";
+      const governanceReassigned =
+        summary.governance.proposalsReassigned +
+        summary.governance.commentsReassigned;
+      const governancePreserved =
+        governanceReassigned > 0
+          ? ` ${summary.governance.proposalsReassigned} proposal(s) and ${summary.governance.commentsReassigned} governance comment(s) were reassigned to '${DELETED_USER_NAME}'.`
+          : "";
 
       return {
         ...summary,
-        message: `${label} was deleted.${preserved}`,
+        message: `${label} was deleted.${preserved}${governancePreserved}`,
       };
     }),
 

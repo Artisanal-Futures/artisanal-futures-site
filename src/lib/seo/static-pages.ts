@@ -39,6 +39,9 @@ export const STATIC_PAGES: StaticPage[] = [
     label: "Shop rate calculator",
     priority: 0.5,
   },
+  { path: "/governance", label: "Governance", priority: 0.6 },
+  { path: "/governance/proposals", label: "Proposals", priority: 0.5 },
+  { path: "/governance/meetings", label: "Meetings", priority: 0.5 },
   { path: "/forums", label: "Forums home", priority: 0.5 },
   { path: "/forums/communities", label: "Forum communities", priority: 0.5 },
   {

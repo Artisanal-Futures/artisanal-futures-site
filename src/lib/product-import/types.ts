@@ -420,6 +420,27 @@ export type WooCommerceData = {
   products: WooCommerceProduct[];
 };
 
+// WooCommerce public Store API (`/wp-json/wc/store/v1/products`). Prices are
+// strings in minor units (see `currency_minor_unit`).
+export type WooStoreProduct = {
+  id: number;
+  name: string;
+  slug?: string;
+  type?: string;
+  permalink?: string;
+  short_description?: string | null;
+  description?: string | null;
+  prices: {
+    price?: string | null;
+    regular_price?: string | null;
+    sale_price?: string | null;
+    price_range?: { min_amount?: string; max_amount?: string } | null;
+    currency_code?: string | null;
+    currency_minor_unit?: number | null;
+  };
+  images?: Array<{ src?: string | null; thumbnail?: string | null }>;
+};
+
 export type WordPressProduct = {
   id: number;
   date: string;

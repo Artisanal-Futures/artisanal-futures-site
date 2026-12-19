@@ -65,6 +65,12 @@ export const env = createEnv({
     // enough to be worth having.
     CRON_SECRET: z.string().min(32).optional(),
 
+    // Dev only, ignored when NODE_ENV is production. Comma-separated user ids.
+    // When set, member votes (ratification) use only these accounts as voters
+    // and may close after 2 minutes, so a full vote can be tested on the
+    // shared database without notifying or emailing real members.
+    GOVERNANCE_DEV_VOTER_IDS: z.string().optional(),
+
     // IndexNow key, served at /indexnow-key.txt so Bing (and the engines it
     // feeds), Yandex and Seznam can verify pings. Generate with
     // `openssl rand -hex 16`. Only needed in production: unset means no pings.
@@ -80,7 +86,9 @@ export const env = createEnv({
     // src/lib/seo/site.ts), so forgetting it can't deindex prod or index dev.
     SEO_ALLOW_INDEXING: z.preprocess(
       (str) =>
-        str === undefined || str === "" ? undefined : str === "true" || str === true,
+        str === undefined || str === ""
+          ? undefined
+          : str === "true" || str === true,
       z.boolean().optional(),
     ),
   },
@@ -155,6 +163,7 @@ export const env = createEnv({
     NEXT_PUBLIC_RECAPTCHA_SITE_KEY: process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY,
 
     CRON_SECRET: process.env.CRON_SECRET,
+    GOVERNANCE_DEV_VOTER_IDS: process.env.GOVERNANCE_DEV_VOTER_IDS,
     INDEXNOW_KEY: process.env.INDEXNOW_KEY,
     SEO_ALLOW_INDEXING: process.env.SEO_ALLOW_INDEXING,
 

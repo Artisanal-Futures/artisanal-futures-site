@@ -26,6 +26,8 @@ async function getDynamicEntries(): Promise<Entry[]> {
     communities,
     locationPages,
     tagPages,
+    proposals,
+    meetings,
   ] = await Promise.all([
     db.shop.findMany({
       // Admin-noindexed shops stay reachable but out of the sitemap.
@@ -53,6 +55,23 @@ async function getDynamicEntries(): Promise<Entry[]> {
     // Landing pages only exist with enough matching shops (thin-content guard).
     getLocationLandingPages(),
     getTagLandingPages(),
+    db.governanceProposal.findMany({
+      where: {
+        publishedAt: { not: null },
+        hiddenAt: null,
+        isEmendation: false,
+        process: { phase: { not: "DRAFT" } },
+      },
+      select: { id: true, updatedAt: true },
+    }),
+    db.governanceMeeting.findMany({
+      where: {
+        publishedAt: { not: null },
+        hiddenAt: null,
+        OR: [{ processId: null }, { process: { phase: { not: "DRAFT" } } }],
+      },
+      select: { id: true, updatedAt: true },
+    }),
   ]);
 
   const categoryPath = (base: string, name: string) =>
@@ -92,6 +111,18 @@ async function getDynamicEntries(): Promise<Entry[]> {
       url: absoluteUrl(`/forums/r/${encodeURIComponent(community.name)}`),
       lastModified: community.updatedAt,
       changeFrequency: "daily" as const,
+      priority: 0.4,
+    })),
+    ...proposals.map((proposal) => ({
+      url: absoluteUrl(`/governance/proposals/${proposal.id}`),
+      lastModified: proposal.updatedAt,
+      changeFrequency: "weekly" as const,
+      priority: 0.4,
+    })),
+    ...meetings.map((meeting) => ({
+      url: absoluteUrl(`/governance/meetings/${meeting.id}`),
+      lastModified: meeting.updatedAt,
+      changeFrequency: "weekly" as const,
       priority: 0.4,
     })),
   ];

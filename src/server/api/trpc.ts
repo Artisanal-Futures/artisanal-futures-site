@@ -11,9 +11,16 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import { ZodError } from "zod";
 
+import type { GovernanceRole } from "~/lib/governance/constants";
 import { env } from "~/env";
-import { auth } from "~/server/better-auth";
+import { BLOCKED_PARTICIPATION_MESSAGE } from "~/lib/governance/blocking";
+import {
+  canAuthorProposals,
+  canParticipate,
+  isGovernanceStaff,
+} from "~/lib/governance/roles";
 import { toSafeErrorShape } from "~/server/api/errors";
+import { auth } from "~/server/better-auth";
 import { db } from "~/server/db";
 
 /**
@@ -223,5 +230,95 @@ export const artisanProcedure = t.procedure
         session: { ...ctx.session, user: ctx.session.user },
         shopsAvailable,
       },
+    });
+  });
+
+/**
+ * Governance role gates. Each comes in two variants: the default also
+ * rejects users with a governance block (`GovernanceUserBlock`), the
+ * `EvenIfBlocked` variant is for the few actions a blocked user may still
+ * take (delete own comment, cancel registration, withdraw, discard drafts,
+ * unfollow). Those must still check their ability function.
+ */
+function governanceRoleGate(
+  allowed: (role: GovernanceRole) => boolean,
+  message: string,
+  { rejectBlocked }: { rejectBlocked: boolean },
+) {
+  return t.middleware(async ({ ctx, next }) => {
+    if (!ctx.session?.user) {
+      throw new TRPCError({ code: "UNAUTHORIZED" });
+    }
+    if (!allowed(ctx.session.user.role as GovernanceRole)) {
+      throw new TRPCError({ code: "FORBIDDEN", message });
+    }
+    const block = await ctx.db.governanceUserBlock.findUnique({
+      where: { userId: ctx.session.user.id },
+      select: { userId: true },
+    });
+    if (block && rejectBlocked) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: BLOCKED_PARTICIPATION_MESSAGE,
+      });
+    }
+    return next({
+      ctx: {
+        session: { ...ctx.session, user: ctx.session.user },
+        governanceBlocked: block !== null,
+      },
+    });
+  });
+}
+
+const GUEST_MESSAGE =
+  "Guest accounts can read governance content but not take part.";
+const AUTHOR_MESSAGE = "Only artisan members can create proposals.";
+
+/** Governance: signed in, not a GUEST, not blocked (support, endorse, follow, comment, report). */
+export const participantProcedure = t.procedure
+  .use(timingMiddleware)
+  .use(
+    governanceRoleGate(canParticipate, GUEST_MESSAGE, { rejectBlocked: true }),
+  );
+
+/** Like `participantProcedure`, but lets blocked users through. */
+export const participantEvenIfBlockedProcedure = t.procedure
+  .use(timingMiddleware)
+  .use(
+    governanceRoleGate(canParticipate, GUEST_MESSAGE, { rejectBlocked: false }),
+  );
+
+/** Governance: may create proposals and amendments (ARTISAN, ADMIN), not blocked. */
+export const proposalAuthorProcedure = t.procedure.use(timingMiddleware).use(
+  governanceRoleGate(canAuthorProposals, AUTHOR_MESSAGE, {
+    rejectBlocked: true,
+  }),
+);
+
+/** Like `proposalAuthorProcedure`, but lets blocked users through. */
+export const proposalAuthorEvenIfBlockedProcedure = t.procedure
+  .use(timingMiddleware)
+  .use(
+    governanceRoleGate(canAuthorProposals, AUTHOR_MESSAGE, {
+      rejectBlocked: false,
+    }),
+  );
+
+/** Governance staff: moderation and valuation (ADMIN, MANAGER). */
+export const staffProcedure = t.procedure
+  .use(timingMiddleware)
+  .use(({ ctx, next }) => {
+    if (!ctx.session?.user) {
+      throw new TRPCError({ code: "UNAUTHORIZED" });
+    }
+    if (!isGovernanceStaff(ctx.session.user.role as GovernanceRole)) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "Only governance staff can perform this action.",
+      });
+    }
+    return next({
+      ctx: { session: { ...ctx.session, user: ctx.session.user } },
     });
   });
