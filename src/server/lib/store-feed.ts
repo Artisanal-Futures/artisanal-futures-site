@@ -172,7 +172,9 @@ export function normalizeStoreUrl(
   try {
     url = new URL(withScheme);
   } catch {
-    throw new StoreUrlError(`The store website "${website}" is not a valid URL.`);
+    throw new StoreUrlError(
+      `The store website "${website}" is not a valid URL.`,
+    );
   }
   if (!allowInsecureOrigin) {
     url.protocol = "https:";
@@ -192,6 +194,53 @@ export type FetchStoreFeedOptions = {
    */
   allowInsecureOrigin?: boolean;
 };
+
+const WOO_MAX_PAGES = 50;
+
+/**
+ * Fetch products from `/wp-json/wc/store/v1/products`. Returns null when the
+ * Store API is unavailable or doesn't look like one (caller falls back to
+ * wp/v2). Gift cards are dropped: they aren't artisan products.
+ */
+async function fetchWooStoreProducts(
+  origin: string,
+  onInsecureTLSFallback: (certCode: string) => void,
+): Promise<Array<Record<string, unknown>> | null> {
+  const products: Array<Record<string, unknown>> = [];
+  for (let page = 1; page <= WOO_MAX_PAGES; page++) {
+    if (page > 1) await sleep(PAGE_DELAY_MS);
+    const fetchUrl = `${origin}/wp-json/wc/store/v1/products?per_page=100&page=${page}`;
+    let parsed: unknown;
+    try {
+      const text = await safeFetchText(fetchUrl, {
+        allowInsecureTLSFallback: true,
+        onInsecureTLSFallback,
+      });
+      parsed = JSON.parse(text);
+    } catch (err) {
+      if (page > 1 && products.length > 0) break;
+      console.log(
+        `[store-feed] WooCommerce Store API unavailable (${fetchUrl}), falling back to wp/v2:`,
+        err instanceof Error ? err.message : err,
+      );
+      return null;
+    }
+    if (!Array.isArray(parsed)) return page > 1 ? products : null;
+    if (parsed.length === 0) break;
+    const looksLikeStoreApi = parsed.every(
+      (p) =>
+        p &&
+        typeof p === "object" &&
+        "prices" in p &&
+        typeof (p as { id?: unknown }).id === "number",
+    );
+    if (!looksLikeStoreApi) return page > 1 ? products : null;
+    products.push(...(parsed as Array<Record<string, unknown>>));
+    if (parsed.length < 100) break;
+  }
+  if (products.length === 0) return null;
+  return products.filter((p) => p.type !== "gift_card");
+}
 
 export async function fetchStoreFeed({
   website,
@@ -296,6 +345,24 @@ export async function fetchStoreFeed({
     };
   }
 
+  // Prefer the public WooCommerce Store API (prices, images, permalinks).
+  // Any failure on it (404/401, non-array, wrong shape) falls through to the
+  // plain wp/v2 path below so non-Woo sites keep working.
+  const wooProducts = await fetchWooStoreProducts(
+    origin,
+    onInsecureTLSFallback,
+  );
+  if (wooProducts) {
+    console.log(
+      `[store-feed] WooCommerce Store API feed (${origin}) collected ${wooProducts.length} products.`,
+    );
+    return {
+      json: JSON.stringify(wooProducts),
+      count: wooProducts.length,
+      insecureTLSCode,
+    };
+  }
+
   // WordPress REST API: /wp-json/wp/v2/product with per_page/page.
   // `_embed=wp:featuredmedia` asks WP to inline each product's featured image
   // so we don't have to make a separate request per product.
@@ -315,10 +382,7 @@ export async function fetchStoreFeed({
       // WP returns a 400 once you page past the end; stop gracefully if we've
       // already collected something, otherwise surface the error.
       if (page > 1 && err instanceof SafeFetchError) break;
-      console.error(
-        `[store-feed] WordPress fetch failed (${fetchUrl}):`,
-        err,
-      );
+      console.error(`[store-feed] WordPress fetch failed (${fetchUrl}):`, err);
       throw err;
     }
     const parsed = JSON.parse(text) as unknown;

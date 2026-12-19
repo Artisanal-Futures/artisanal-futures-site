@@ -7,16 +7,20 @@ import type {
   SquareProduct,
   SquareSpaceData,
   SquareSpaceProduct,
+  WooStoreProduct,
   WordPressProduct,
 } from "./types";
 import type { ProductWithRelations } from "~/types/product";
+
+import { decodeHtmlEntities } from "./decode-html-entities";
 
 export type ProductData =
   | ShopifyData
   | SquareSpaceData
   | SimplePressData
   | SquareData
-  | WordPressProduct[];
+  | WordPressProduct[]
+  | WooStoreProduct[];
 
 export async function convertToProduct(
   product:
@@ -24,7 +28,8 @@ export async function convertToProduct(
     | SquareSpaceProduct
     | SimplePressProduct
     | SquareProduct
-    | WordPressProduct,
+    | WordPressProduct
+    | WooStoreProduct,
   shopId: string,
   siteUrl?: string,
   fallbackImageUrl?: string | null,
@@ -32,7 +37,9 @@ export async function convertToProduct(
   // Handle Shopify product
   if ("body_html" in product) {
     // "0.00" means no real price; NaN (missing price) also fails the check
-    const cents = Math.round(parseFloat(product.variants[0]?.price ?? "") * 100);
+    const cents = Math.round(
+      parseFloat(product.variants[0]?.price ?? "") * 100,
+    );
     return {
       shopProductId: product.id.toString(),
       name: product.title,
@@ -49,6 +56,40 @@ export async function convertToProduct(
       environmentalTags: [],
       aiGeneratedTags: [],
       scrapeMethod: "SHOPIFY",
+      shopId,
+    };
+  }
+
+  // Handle WooCommerce Store API product (has `prices`, no `class_list`).
+  if ("prices" in product) {
+    const minorUnit = product.prices.currency_minor_unit ?? 2;
+    const rawPrice =
+      product.prices.price_range?.min_amount ?? product.prices.price ?? "";
+    const minor = parseInt(rawPrice, 10);
+    const cents =
+      Number.isFinite(minor) && minor > 0
+        ? Math.round(minor * Math.pow(10, 2 - minorUnit))
+        : 0;
+    return {
+      shopProductId: String(product.id),
+      name: decodeHtmlEntities(product.name ?? "").trim(),
+      description: removeHtmlTags(
+        decodeHtmlEntities(
+          product.description?.trim()
+            ? product.description
+            : (product.short_description ?? ""),
+        ),
+      ),
+      priceInCents: cents > 0 ? cents : null,
+      currency: product.prices.currency_code ?? "USD",
+      imageUrl: product.images?.[0]?.src ?? fallbackImageUrl ?? null,
+      productUrl: product.permalink ?? "",
+      attributeTags: [],
+      tags: [],
+      materialTags: [],
+      environmentalTags: [],
+      aiGeneratedTags: [],
+      scrapeMethod: "WORDPRESS",
       shopId,
     };
   }
@@ -70,7 +111,7 @@ export async function convertToProduct(
 
     return {
       shopProductId: product.id.toString(),
-      name: product.title.rendered,
+      name: decodeHtmlEntities(product.title.rendered).trim(),
       description: removeHtmlTags(description),
       priceInCents: null, // WordPress core doesn't include price
       currency: null,
@@ -159,7 +200,10 @@ export async function convertToProduct(
   // Handle SquareSpace product
 
   const imageUrl =
-    product.items?.[0]?.assetUrl ?? product.assetUrl ?? fallbackImageUrl ?? null;
+    product.items?.[0]?.assetUrl ??
+    product.assetUrl ??
+    fallbackImageUrl ??
+    null;
   const price = product.structuredContent?.variants?.[0]?.price;
   return {
     shopProductId: product.id,
@@ -250,7 +294,9 @@ export async function mapProducts({
       ),
     );
   } else if (selectedSource === "wordpress") {
-    const wordpressData = parsedJson as WordPressProduct[];
+    const wordpressData = (
+      parsedJson as Array<WordPressProduct | WooStoreProduct>
+    )?.filter((p) => !("prices" in p && p.type === "gift_card"));
     convertedProducts = await Promise.all(
       wordpressData?.map(
         async (product) =>
